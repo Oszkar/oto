@@ -31,17 +31,17 @@ dependencies:
   flutter_rust_bridge: 2.12.0
 
   # State management — Riverpod 3 with code generation.
-  flutter_riverpod: ^3.3.1
-  riverpod_annotation: ^4.0.2
+  flutter_riverpod: ^3.5.0
+  riverpod_annotation: ^4.0.8
   freezed_annotation: ^3.1.0
 
   # UI foundation (v0.6.0).
   shared_preferences: ^2.5.6
-  flutter_svg: ^2.0.10
-  lucide_icons_flutter: ^3.1.19
+  flutter_svg: ^2.5.1
+  lucide_icons_flutter: ^4.0.5
 
   # Windows/desktop window size + position persistence (v0.6.3).
-  window_manager: ^0.5.2
+  window_manager: ^0.7.2
 
 dev_dependencies:
   flutter_test:
@@ -63,8 +63,8 @@ dev_dependencies:
   # Base `flutter analyze` + `flutter_lints` covers everything else. Can
   # re-add when upstream stabilizes lockfile handling.
   build_runner: ^2.15.1
-  riverpod_generator: ^4.0.3
-  freezed: ^3.2.5
+  riverpod_generator: ^4.0.10
+  freezed: ^4.0.1
 
 flutter:
   uses-material-design: true
