@@ -66,6 +66,9 @@ updates:
     groups:
       pub:
         patterns: ["*"]
+        # Newer window_manager releases require Flutter >=3.47. Keep
+        # those PRs separate while the project targets Flutter 3.44.
+        exclude-patterns: ["window_manager"]
     # Coordinated generator/SDK upgrade is tracked in #168. Keep unrelated
     # updates flowing until a compatible package set has been validated.
     ignore:
