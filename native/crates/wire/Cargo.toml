@@ -30,7 +30,7 @@ oto-core = { workspace = true }
 sonos-api = { workspace = true }
 # Local interface enumeration for multi-NIC SSDP — std has no API for
 # this. §7-approved (2026-05-15); contained to oto-wire. Win+Android+*nix.
-if-addrs = "0.15"
+if-addrs = "0.16"
 # Pins each SSDP socket's outgoing multicast interface (IP_MULTICAST_IF)
 # so a per-NIC M-SEARCH actually egresses that NIC instead of the OS
 # default multicast interface — the multi-NIC send-side fix in ssdp.rs
