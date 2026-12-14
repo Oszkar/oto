@@ -1256,22 +1256,23 @@ dependencies = [
 
 [[package]]
 name = "sonos-api"
-version = "0.9.0"
+version = "0.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23ce7a326f6eb82f7a73dd40b4de555f6d1ca661507912fb0e2af20a711c4afe"
+checksum = "67839c2fcb3612b7467ee17a8cd70ac104a05b5514cdefbc930d309e66c5f204"
 dependencies = [
  "paste",
  "quick-xml",
  "serde",
  "sonos-sdk-soap-client",
  "thiserror",
+ "tracing",
 ]
 
 [[package]]
 name = "sonos-sdk-callback-server"
-version = "0.9.0"
+version = "0.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "704ef4312cebce4d1bf3f9e66f0deec715f304d5c289ef53726de9001c08404b"
+checksum = "f36637ec374ce024550163342aaaa443fa69d012e2df49b646b332880607c9d6"
 dependencies = [
  "axum",
  "if-addrs",
@@ -1281,9 +1282,9 @@ dependencies = [
 
 [[package]]
 name = "sonos-sdk-discovery"
-version = "0.9.0"
+version = "0.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "99a899c10cf77c2b5693a031d9efc82bb2b4ddb2c0ddd6dd77dc248ba3dc322c"
+checksum = "16c788bc7ece6346f1e3384b2ba831bf7a609c9aa1f7837e4316c6596be8fc05"
 dependencies = [
  "if-addrs",
  "quick-xml",
@@ -1296,9 +1297,9 @@ dependencies = [
 
 [[package]]
 name = "sonos-sdk-event-manager"
-version = "0.9.0"
+version = "0.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "21020cf6cfd8150df014ca90e00327d3793d2f98234ab44f65abe5aed492e7f4"
+checksum = "0b28f5ff2556ffad3dbebb4baaedb32b53ca8ebe28ccc8afd2bf0b295e9d2074"
 dependencies = [
  "parking_lot",
  "sonos-api",
@@ -1311,20 +1312,21 @@ dependencies = [
 
 [[package]]
 name = "sonos-sdk-soap-client"
-version = "0.9.0"
+version = "0.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2c8bfe4c00f38bfd6f7ba11aac314e350a8299cdf4cb9e360675d910b859941a"
+checksum = "598e088c82938a92486e304fd2c9009f650f9b9c9aaf1d27ad6a805f2aeb77b5"
 dependencies = [
  "quick-xml",
  "thiserror",
+ "tracing",
  "ureq 2.12.1",
 ]
 
 [[package]]
 name = "sonos-sdk-state"
-version = "0.9.0"
+version = "0.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b74575f6af1ca52083364b9ef3f563521510376639e9aed1bf6c6016c6d61a7"
+checksum = "cdd79d8fae90fda229417571a6dced67877712b351114584a5e137c1bb589660"
 dependencies = [
  "parking_lot",
  "quick-xml",
@@ -1340,9 +1342,9 @@ dependencies = [
 
 [[package]]
 name = "sonos-sdk-stream"
-version = "0.9.0"
+version = "0.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4b1cf361a1ce5339733df646133bb828b183d6e367330bf548850f1883b50235"
+checksum = "4163958e99068321264a17139406f39fc194461730bd8058bf93ffb833e77e65"
 dependencies = [
  "async-trait",
  "futures",
