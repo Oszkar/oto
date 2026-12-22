@@ -85,7 +85,7 @@ Allow oto's outbound SSDP multicast to UDP port 1900 and the replies to its per-
 
 Discovery validates SSDP replies against their sender and retains up to 32 distinct hosts. Each topology lookup tries at most 8 distinct hosts, with a 30-second check before each attempt. The three-second SSDP receive window is shared across interfaces; the complete scan can take longer due to SOAP and initialization. These limits do not cap the speakers returned by a successful topology lookup or authenticate LAN peers.
 
-On Android, oto acquires a Wi-Fi `MulticastLock` around discovery. GENA notifications use unicast TCP. Protocol details and discovery limitations are in [Sonos notes](docs/sonos-notes.md#ssdp-discovery).
+On Android, oto acquires a Wi-Fi `MulticastLock` around discovery. GENA notifications use unicast TCP. With mobile data enabled, some carrier addresses can make the SDK advertise an address the speakers cannot reach; updates then arrive late through polling. Turning mobile data off and restarting oto avoids this. Protocol details and discovery limitations are in [Sonos notes](docs/sonos-notes.md#ssdp-discovery).
 
 Sonos SOAP and live events use the aligned SDK 0.11.2 crates from crates.io.
 oto retains its own bounded discovery and explicit multicast interface selection.

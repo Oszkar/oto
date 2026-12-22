@@ -59,6 +59,10 @@ Command failures reveal network unreachability, not power state. The UI uses "Un
 
 Revisit only if real use shows that command-time health is insufficient. Possible post-1.0 fixes are SDK subscription-failure reporting, a tracing adapter (brittle if tied to log strings), or a bounded heartbeat/last-NOTIFY check (additional traffic and false-positive risk). None can infer power state from silence alone.
 
+### Live-update delivery
+
+On Android with mobile data enabled, the SDK can advertise a callback address the speakers cannot reach, leaving oto on delayed polling. The fix belongs upstream: select the callback address from the interface on the speaker's subnet. Moving to SDK 0.15.2 does not resolve it. Also investigate irregular event delivery and the temporary false playing state after an external regroup. Observations are in [Sonos notes](sonos-notes.md#sdk-polling-and-renewal).
+
 ### Upstream SSDP safeguards
 
 oto retains explicit multicast egress selection and an absolute receive deadline. Offering those safeguards upstream and validating a non-default LAN interface remain useful follow-ups. Replace oto's implementation only after equivalent behavior and hardware validation; see [SSDP discovery](sonos-notes.md#ssdp-discovery).
