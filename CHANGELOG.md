@@ -6,9 +6,11 @@ The format is based on [Keep a Changelog][kac]; the project follows [Semantic Ve
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-22
+
 ### Changed
 
-- Updated the Sonos SDK family to 0.9.0 and the Rust toolchain to 1.99.1.
+- Updated the Sonos SDK family to 0.11.2 and the Rust toolchain to 1.99.1.
   The SDK fixes a watch-teardown race that could suppress resubscription.
   The Android TLS fork remains retired since SDK 0.8.0.
   The event adapter now reads typed event payloads, preserving queued changes
@@ -16,6 +18,9 @@ The format is based on [Keep a Changelog][kac]; the project follows [Semantic Ve
 
 ### Fixed
 
+- Discovery validates speaker responses and bounds the number of topology requests. Rediscovering an unchanged household preserves its event subscriptions.
+- Home reserves space for the bottom playback strip so it no longer covers the last room.
+- Updated TLS, URL handling, and JSON dependencies to address security advisories.
 - Flutter native builds use the repository's pinned Rust compiler. On Windows,
   Rust build failures now stop packaging instead of reusing an older library.
 - Failed controls preserve newer speaker updates, including updates received
@@ -287,7 +292,8 @@ v0.1 - Foundation + LAN discovery. Identity-only discovery proven end-to-end thr
 
 Known v0.1 limitations: discovery is identity-only (bonded speakers appear standalone - fixed in v0.3); verified on Windows; Android release discovery needs a `WifiManager.MulticastLock` (added in v0.5).
 
-[Unreleased]: https://github.com/Oszkar/oto/compare/v0.6.4...HEAD
+[Unreleased]: https://github.com/Oszkar/oto/compare/v0.6.5...HEAD
+[0.6.5]: https://github.com/Oszkar/oto/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/Oszkar/oto/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/Oszkar/oto/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/Oszkar/oto/compare/v0.6.1...v0.6.2

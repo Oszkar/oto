@@ -86,7 +86,7 @@ Discovery validates SSDP replies against their sender and retains up to 32 disti
 
 On Android, oto acquires a Wi-Fi `MulticastLock` around discovery. GENA notifications use unicast TCP. Protocol details and discovery limitations are in [Sonos notes](docs/sonos-notes.md#ssdp-discovery).
 
-Sonos SOAP and live events use the aligned SDK 0.9.0 crates from crates.io.
+Sonos SOAP and live events use the aligned SDK 0.11.2 crates from crates.io.
 oto retains its own bounded discovery and explicit multicast interface selection.
 
 ## Repository guide

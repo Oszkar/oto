@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/app", "crates/core", "crates/mock", "crates/wire"]
 
 [workspace.package]
-version = "0.6.4"
+version = "0.6.5"
 edition = "2024"
 rust-version = "1.99.1"
 license = "MIT"
@@ -27,7 +27,7 @@ oto-mock = { path = "crates/mock" }
 oto-wire = { path = "crates/wire" }
 
 # Low-level UPnP SOAP client used directly in oto-wire for production
-# control operations (play/pause/vol/mute/state). Exact pin =0.9.0.
+# control operations (play/pause/vol/mute/state).
 # See AGENTS.md §4.
 sonos-api = "=0.11.2"
 
@@ -56,7 +56,7 @@ socket2 = "0.5"
 # `<modelName>`. Sonos's embedded server replies chunked even to an
 # HTTP/1.0 request, which a raw TcpStream mis-frames (sonos-notes § SSDP
 # "HTTP fetch quirk"); ureq handles chunked + bounded timeouts with a sync
-# API matching the SOAP path. Share 3.4 with SDK discovery; the upstream SOAP
+# API matching the SOAP path. Share ureq 3.x with SDK discovery; the upstream SOAP
 # client still requires ureq 2.x, so both majors remain in the resolved graph.
 ureq = "=3.6.0"
 

@@ -42,7 +42,7 @@ When updating Rust, change every workflow reference and these pins **in the same
 - `native/Cargo.toml` - `rust-version = "X.Y.Z"` under `[workspace.package]`
 
 The current toolchain and minimum supported Rust version are 1.99.1, including
-the patch release's linker fix. The Sonos SDK 0.9 family requires at least 1.98.
+the patch release's linker fix. The Sonos SDK 0.11.2 family requires at least 1.98.
 Cargokit resolves the same repository pin for Flutter builds; its local patches
 and regression check are documented in [Local patches](LOCAL_PATCHES.md#4-cargokit-rust-toolchain-selection).
 
