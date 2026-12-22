@@ -11,6 +11,8 @@
 /// generated provider name resolves is implicit (test won't compile otherwise).
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oto/src/rust/api.dart' as rust_api;
@@ -58,7 +60,79 @@ class _SequenceDiscovery extends Discovery {
   Future<rust_api.Topology> build() async => _next();
 }
 
+class _AsyncDiscovery extends Discovery {
+  _AsyncDiscovery(this.next);
+  final Future<rust_api.Topology> Function() next;
+  @override
+  Future<rust_api.Topology> build() => next();
+}
+
 void main() {
+  test(
+    'user scans are guarded through invalidation; stale result is ignored',
+    () async {
+      var calls = 0;
+      final user = Completer<rust_api.Topology>();
+      final automatic = Completer<rust_api.Topology>();
+      final c = ProviderContainer(
+        overrides: [
+          discoveryProvider.overrideWith(
+            () => _AsyncDiscovery(() {
+              calls++;
+              return switch (calls) {
+                1 => Future.value(_fakeTopology),
+                2 => user.future,
+                _ => automatic.future,
+              };
+            }),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(discoveryProvider, (_, _) {});
+      await c.read(discoveryProvider.future);
+      final first = c.read(discoveryProvider.notifier).rediscover();
+      await c.read(discoveryProvider.notifier).rediscover();
+      expect(calls, 2);
+      c.invalidate(discoveryProvider);
+      final notifier = c.read(discoveryProvider.notifier);
+      await notifier.rediscover();
+      expect(
+        calls,
+        3,
+        reason: 'only the automatic rebuild starts another scan',
+      );
+      automatic.complete(_fakeTopology);
+      await pumpEventQueue();
+      user.completeError(Exception('obsolete user failure'));
+      await first;
+      expect(c.read(discoveryProvider).hasError, isFalse);
+      expect(c.read(discoveryRetryingProvider), isFalse);
+    },
+  );
+
+  test('user request during initial discovery is suppressed', () async {
+    final initial = Completer<rust_api.Topology>();
+    var calls = 0;
+    final c = ProviderContainer(
+      overrides: [
+        discoveryProvider.overrideWith(
+          () => _AsyncDiscovery(() {
+            calls++;
+            return initial.future;
+          }),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(discoveryProvider, (_, _) {});
+    await c.read(discoveryProvider.notifier).rediscover();
+    expect(calls, 1);
+    expect(c.read(discoveryRetryingProvider), isFalse);
+    initial.complete(_fakeTopology);
+    await pumpEventQueue();
+  });
+
   group('discoveryProvider', () {
     // Listen (keeping the autoDispose provider mounted across the async gap)
     // and pump microtasks until the loading state settles into the terminal

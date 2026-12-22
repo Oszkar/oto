@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog][kac]; the project follows [Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+
+- Home now shows when live updates have stopped, keeps the last known rooms visible, and offers a network scan to reconnect.
+- Repeated scan or retry taps no longer start overlapping network scans.
+
 ## [0.6.5] - 2026-12-22
 
 ### Changed

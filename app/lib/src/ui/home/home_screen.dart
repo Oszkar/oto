@@ -75,22 +75,34 @@ class HomeScreen extends ConsumerWidget {
         body: _HomeContent(
           household: household,
           banner: const HomeStatusBanner(
-            message: 'No speakers are responding. Showing the last known state.',
+            message:
+                'No speakers are responding. Showing the last known state.',
           ),
         ),
       ),
-      // A partial outage (some, not all, rooms unreachable) doesn't qualify
-      // for HomeAllUnreachable, but still needs a way out - see room_card.dart
-      // for the per-room recovery path this banner's retry complements (#104).
-      HomeReady(:final household) => OtoScaffold(
+      HomeWithNotice(:final household, :final notice) => OtoScaffold(
         detail: const NowPlayingPane(),
         rail: const OtoNavRail(),
         body: _HomeContent(
           household: household,
-          banner: household.rooms.values.any((r) => !r.online)
-              ? const HomeStatusBanner(message: "Some rooms aren't responding.")
-              : null,
+          banner: HomeStatusBanner(
+            message: switch (notice) {
+              HomeNotice.liveUpdatesStopped =>
+                'Live updates stopped. Showing last known state.',
+              HomeNotice.liveUpdatesReconnecting =>
+                'Reconnecting live updates. Showing last known state.',
+              HomeNotice.someUnreachable => "Some rooms aren't responding.",
+            },
+            actionLabel: notice == HomeNotice.someUnreachable
+                ? 'Retry'
+                : 'Scan network',
+          ),
         ),
+      ),
+      HomeReady(:final household) => OtoScaffold(
+        detail: const NowPlayingPane(),
+        rail: const OtoNavRail(),
+        body: _HomeContent(household: household),
       ),
     };
   }

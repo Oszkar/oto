@@ -24,6 +24,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:oto/src/rust/api.dart' as rust_api;
 import 'package:oto/src/state/commands.dart';
 import 'package:oto/src/state/discovery.dart';
+import 'package:oto/src/state/events.dart';
 import 'package:oto/src/state/household.dart';
 import 'package:oto/src/state/model/group_state.dart';
 import 'package:oto/src/state/model/household.dart';
@@ -221,6 +222,17 @@ class _ErrorDiscovery extends Discovery {
       throw rust_api.DiscoveryError.noDevicesFound();
 }
 
+class _ScanDiscovery extends Discovery {
+  int calls = 0;
+  final result = Completer<rust_api.Topology>();
+
+  @override
+  Future<rust_api.Topology> build() {
+    calls++;
+    return calls == 1 ? Future.value(_oneRoomTopology) : result.future;
+  }
+}
+
 /// Build [child] inside a ProviderScope seeded with [household] + a loaded
 /// SharedPreferences (so the current layout resolves from the saved default),
 /// the oto theme, and spy playback/grouping controllers. Uses a real
@@ -236,6 +248,8 @@ Future<void> _pump(
   HomeLayout layout = HomeLayout.cards,
   Discovery Function()? discovery,
   bool settle = true,
+  EventStreamHealth health = const EventStreamHealth(),
+  double textScale = 1,
 }) async {
   SharedPreferences.setMockInitialValues({
     if (layout == HomeLayout.stack) 'homeLayout': 'stack',
@@ -244,6 +258,7 @@ Future<void> _pump(
   await t.pumpWidget(
     ProviderScope(
       overrides: [
+        eventHealthProvider.overrideWithValue(health),
         discoveryProvider.overrideWith(
           discovery ?? () => _DataDiscovery(_oneRoomTopology),
         ),
@@ -258,6 +273,12 @@ Future<void> _pump(
         positionApiProvider.overrideWithValue(const StubPositionApi()),
       ],
       child: MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
         theme: otoTheme(Brightness.light, Accent.teal),
         home: child,
       ),
@@ -271,6 +292,105 @@ Future<void> _pump(
 }
 
 void main() {
+  testWidgets('recovery action scans once and keeps cached content', (t) async {
+    final discovery = _ScanDiscovery();
+    await _pump(
+      t,
+      const HomeScreen(),
+      household: _twoRoomGroupPlusTwoSolos(),
+      discovery: () => discovery,
+      health: const EventStreamHealth(status: EventStreamStatus.stopped),
+    );
+    await t.tap(find.text('Scan network'));
+    await t.pump();
+    expect(discovery.calls, 2);
+    expect(find.text('Scanning again. Showing cached state.'), findsOneWidget);
+    expect(find.text('Scan network'), findsNothing);
+    expect(find.byType(GroupCard), findsOneWidget);
+    discovery.result.completeError(Exception('scan failed'));
+    await t.pumpAndSettle();
+    expect(find.text('Refresh failed. Showing cached state.'), findsOneWidget);
+    expect(find.byType(GroupCard), findsOneWidget);
+  });
+
+  for (final width in [320.0, 700.0]) {
+    testWidgets('banner wraps at $width with double text size', (t) async {
+      await _pump(
+        t,
+        Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: const HomeStatusBanner(
+                message: 'Reconnecting live updates. Showing last known state.',
+                actionLabel: 'Scan network',
+              ),
+            ),
+          ),
+        ),
+        textScale: 2,
+      );
+      expect(find.text('Scan network'), findsOneWidget);
+      expect(
+        t.getSize(find.widgetWithText(TextButton, 'Scan network')).height,
+        greaterThanOrEqualTo(44),
+      );
+    });
+  }
+
+  for (final width in [400.0, 1400.0]) {
+    for (final reconnecting in [false, true]) {
+      testWidgets('live update notice at $width reconnecting=$reconnecting', (
+        t,
+      ) async {
+        t.view.physicalSize = Size(width, 1000);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.resetPhysicalSize);
+        addTearDown(t.view.resetDevicePixelRatio);
+        await _pump(
+          t,
+          const HomeScreen(),
+          household: _twoRoomGroupPlusTwoSolos(),
+          textScale: width < 840 ? 1.5 : 1,
+          health: EventStreamHealth(
+            status: reconnecting
+                ? EventStreamStatus.connecting
+                : EventStreamStatus.stopped,
+            awaitingRecovery: true,
+          ),
+        );
+        expect(
+          find.text(
+            reconnecting
+                ? 'Reconnecting live updates. Showing last known state.'
+                : 'Live updates stopped. Showing last known state.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Scan network'), findsOneWidget);
+        expect(find.byType(GroupCard), findsOneWidget);
+      });
+    }
+  }
+
+  testWidgets('shared retry action is disabled during automatic retry', (
+    t,
+  ) async {
+    await _pump(
+      t,
+      const HomeScreen(),
+      household: _twoRoomGroupPlusTwoSolos(),
+      discovery: _ErrorDiscovery.new,
+      settle: false,
+    );
+    await t.pump();
+    final retry = t.widget<TextButton>(
+      find.widgetWithText(TextButton, 'Retry'),
+    );
+    expect(retry.onPressed, isNull);
+  });
+
   testWidgets(
     'initial discovery loading before cache exists shows loading state only',
     (t) async {
@@ -336,9 +456,7 @@ void main() {
     );
   });
 
-  testWidgets('Settings is reachable from the empty state (#104)', (
-    t,
-  ) async {
+  testWidgets('Settings is reachable from the empty state (#104)', (t) async {
     await expectSettingsReachable(
       t,
       discovery: () => _DataDiscovery(_emptyTopology),
@@ -373,69 +491,64 @@ void main() {
     },
   );
 
-  testWidgets(
-    'every room unreachable keeps Home content and offers a rescan',
-    (t) async {
-      // Discovery itself succeeded, so the full-screen error state never
-      // fires - without the all-unreachable banner the user would be left
-      // with a healthy-looking Home and no way to trigger a scan (#104).
-      final offline = Household(
-        rooms: {
-          for (final e in _twoRoomGroupPlusTwoSolos().rooms.entries)
-            e.key: e.value.copyWith(online: false),
-        },
-        groups: _twoRoomGroupPlusTwoSolos().groups,
-      );
+  testWidgets('every room unreachable keeps Home content and offers a rescan', (
+    t,
+  ) async {
+    // Discovery itself succeeded, so the full-screen error state never
+    // fires - without the all-unreachable banner the user would be left
+    // with a healthy-looking Home and no way to trigger a scan (#104).
+    final offline = Household(
+      rooms: {
+        for (final e in _twoRoomGroupPlusTwoSolos().rooms.entries)
+          e.key: e.value.copyWith(online: false),
+      },
+      groups: _twoRoomGroupPlusTwoSolos().groups,
+    );
 
-      await _pump(
-        t,
-        const HomeScreen(),
-        household: offline,
-        discovery: () => _DataDiscovery(_oneRoomTopology),
-      );
+    await _pump(
+      t,
+      const HomeScreen(),
+      household: offline,
+      discovery: () => _DataDiscovery(_oneRoomTopology),
+    );
 
-      expect(find.byType(HomeStatusBanner), findsOneWidget);
-      expect(
-        find.text('No speakers are responding. Showing the last known state.'),
-        findsOneWidget,
-      );
-      // The rescan affordance is the whole point of the state.
-      expect(find.text('Retry'), findsOneWidget);
-      // The cached rooms still render - last known state beats a blank screen.
-      expect(find.byType(HomeHeader), findsOneWidget);
-      expect(find.byType(GroupCard), findsOneWidget);
-    },
-  );
+    expect(find.byType(HomeStatusBanner), findsOneWidget);
+    expect(
+      find.text('No speakers are responding. Showing the last known state.'),
+      findsOneWidget,
+    );
+    // The rescan affordance is the whole point of the state.
+    expect(find.text('Retry'), findsOneWidget);
+    // The cached rooms still render - last known state beats a blank screen.
+    expect(find.byType(HomeHeader), findsOneWidget);
+    expect(find.byType(GroupCard), findsOneWidget);
+  });
 
-  testWidgets(
-    'one unreachable room among several offers a rescan too (#104)',
-    (t) async {
-      // A partial outage doesn't qualify for HomeAllUnreachable (not every
-      // room is down), but a user with one dead speaker among four still
-      // needs a way to trigger a rediscover - not just the per-room mute
-      // button - so HomeReady grows the same banner.
-      final base = _twoRoomGroupPlusTwoSolos();
-      final partial = Household(
-        rooms: {
-          ...base.rooms,
-          'BR': base.rooms['BR']!.copyWith(online: false),
-        },
-        groups: base.groups,
-      );
+  testWidgets('one unreachable room among several offers a rescan too (#104)', (
+    t,
+  ) async {
+    // A partial outage doesn't qualify for HomeAllUnreachable (not every
+    // room is down), but a user with one dead speaker among four still
+    // needs a way to trigger a rediscover - not just the per-room mute
+    // button - so HomeReady grows the same banner.
+    final base = _twoRoomGroupPlusTwoSolos();
+    final partial = Household(
+      rooms: {...base.rooms, 'BR': base.rooms['BR']!.copyWith(online: false)},
+      groups: base.groups,
+    );
 
-      await _pump(
-        t,
-        const HomeScreen(),
-        household: partial,
-        discovery: () => _DataDiscovery(_oneRoomTopology),
-      );
+    await _pump(
+      t,
+      const HomeScreen(),
+      household: partial,
+      discovery: () => _DataDiscovery(_oneRoomTopology),
+    );
 
-      expect(find.byType(HomeStatusBanner), findsOneWidget);
-      expect(find.text("Some rooms aren't responding."), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
-      expect(find.byType(HomeHeader), findsOneWidget);
-    },
-  );
+    expect(find.byType(HomeStatusBanner), findsOneWidget);
+    expect(find.text("Some rooms aren't responding."), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.byType(HomeHeader), findsOneWidget);
+  });
 
   testWidgets(
     'groups render as one group card, solo rooms as room cards (no dupes)',
@@ -487,7 +600,12 @@ void main() {
   testWidgets('tapping a bottom-strip row pushes the Now Playing screen', (
     t,
   ) async {
-    await _pump(t, const HomeScreen(), household: _twoRoomGroupPlusTwoSolos());
+    await _pump(
+      t,
+      const HomeScreen(),
+      household: _twoRoomGroupPlusTwoSolos(),
+      health: const EventStreamHealth(status: EventStreamStatus.stopped),
+    );
 
     // No Now Playing screen until a source is tapped.
     expect(find.byType(NowPlayingScreen), findsNothing);
@@ -506,6 +624,12 @@ void main() {
 
     // The real Navigator push rendered the Now Playing screen for that group.
     expect(find.byType(NowPlayingScreen), findsOneWidget);
+    await t.tap(find.byTooltip('Dismiss Now Playing'));
+    await t.pumpAndSettle();
+    expect(
+      find.text('Live updates stopped. Showing last known state.'),
+      findsOneWidget,
+    );
   });
 
   /// The floating strip renders ONE row per active source, uncapped

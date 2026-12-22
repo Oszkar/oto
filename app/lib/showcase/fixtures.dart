@@ -28,6 +28,15 @@ import '../src/theme/accent.dart';
 // Households
 // -----------------------------------------------------------------------------
 
+/// Fully reachable variant for Home's ready presentation.
+final healthyHousehold = Household(
+  rooms: {
+    for (final entry in demoHousehold.rooms.entries)
+      entry.key: entry.value.copyWith(online: true),
+  },
+  groups: demoHousehold.groups,
+);
+
 const _redbone = Track(
   title: 'Redbone',
   artist: 'Childish Gambino',

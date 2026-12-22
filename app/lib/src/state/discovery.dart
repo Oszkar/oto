@@ -75,13 +75,19 @@ class Discovery extends _$Discovery {
 
   /// Set by [rediscover] and consumed by the next [build]. A bare "this was a
   /// full discovery" label was wrong: `ref.invalidate(discoveryProvider)` also
-  /// re-runs `build()`, and those callers are automatic. Invalidation
-  /// constructs a FRESH notifier, so this flag resets to false for them - only
-  /// [rediscover], which calls `build()` on the existing instance, can set it.
+  /// re-runs `build()`, and those callers are automatic. Invalidation retains
+  /// the notifier, so `build()` must consume this flag before awaiting work.
+  /// Only [rediscover] sets it immediately before calling `build()`.
   bool _userRequested = false;
+  Object? _publishToken;
 
   @override
   Future<rust_api.Topology> build() async {
+    final token = Object();
+    _publishToken = token;
+    final lifecycle = ref;
+    var active = true;
+    ref.onDispose(() => active = false);
     // Read-and-clear up front, so a throwing discover still consumes the flag
     // and a later automatic rebuild cannot inherit it.
     final source = _userRequested
@@ -92,14 +98,18 @@ class Discovery extends _$Discovery {
       final acquired = await _tryLock(AndroidMulticastLock.acquire);
       try {
         final topo = await rust_api.discover();
-        lastPublish = (topology: topo, source: source);
+        if (active && lifecycle.mounted && identical(_publishToken, token)) {
+          lastPublish = (topology: topo, source: source);
+        }
         return topo;
       } finally {
         if (acquired) await _tryLock(AndroidMulticastLock.release);
       }
     }
     final topo = await rust_api.discover();
-    lastPublish = (topology: topo, source: source);
+    if (active && lifecycle.mounted && identical(_publishToken, token)) {
+      lastPublish = (topology: topo, source: source);
+    }
     return topo;
   }
 
@@ -112,15 +122,20 @@ class Discovery extends _$Discovery {
   /// the authoritative Rust generation, not `discovery.hasValue`, so it keeps
   /// returning the installed (old) wire's generation across a failed retry.
   Future<void> rediscover() async {
+    final lifecycle = ref;
+    final retrying = ref.read(discoveryRetryingProvider.notifier);
+    if (ref.read(discoveryRetryingProvider) || state.isLoading) return;
+    final operation = retrying.begin();
+    var active = true;
+    ref.onDispose(() => active = false);
     // The one path the user drives. `build()` consumes this.
     _userRequested = true;
-    final retrying = ref.read(discoveryRetryingProvider.notifier);
-    retrying.setRetrying(true);
     state = const AsyncLoading();
     try {
-      state = await AsyncValue.guard(build);
+      final result = await AsyncValue.guard(build);
+      if (active && lifecycle.mounted) state = result;
     } finally {
-      retrying.setRetrying(false);
+      retrying.finish(operation);
     }
   }
 
@@ -184,12 +199,24 @@ class WireInstallSignal extends _$WireInstallSignal {
   void bump() => state = state + 1;
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 class DiscoveryRetrying extends _$DiscoveryRetrying {
+  Object? _operation;
   @override
   bool build() => false;
 
-  void setRetrying(bool value) => state = value;
+  Object begin() {
+    final operation = Object();
+    _operation = operation;
+    state = true;
+    return operation;
+  }
+
+  void finish(Object operation) {
+    if (!ref.mounted || !identical(_operation, operation)) return;
+    _operation = null;
+    state = false;
+  }
 }
 
 /// Run a multicast-lock op, swallowing a `PlatformException` (lock is

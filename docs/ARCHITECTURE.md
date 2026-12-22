@@ -200,6 +200,27 @@ device value may arrive after an optimistic edit or health reset and must still
 reach the accumulator. Downstream derived state retains its normal equality
 filtering.
 
+Event-stream health is owned beside the stream in Dart, separately from cached
+room reachability. `ChangeEvents` explicitly disables Riverpod retries: a retry
+cannot retake the installed wire's single-use receiver. Errors and unexpected
+completion mark live updates stopped; deferred health updates check both their
+subscription lifecycle and Rust's authoritative generation, so ordinary wire
+replacement cannot report an old stream as a new failure. A subsequent event
+establishes delivery again. An installed replacement is only connecting until
+its first event, with no silence timeout or automatic recovery scan.
+
+Home preserves cached rooms and shows a stopped/reconnecting notice with a
+`Scan network` action through existing user discovery. The notice is Home-only
+(compact detail routes can cover it). Discovery loading/errors take precedence,
+then stream health, then speaker reachability. Speaker-health flags can be stale
+while delivery is stopped because their observations use the same stream.
+User scans share an in-flight guard across notifier rebuilds and reject stale
+completion writes. A tap during automatic discovery is suppressed, not queued;
+automatic discovery retry/coalescing remains a separate roadmap item. A quiet
+replacement may remain reconnecting indefinitely if seed notifications do not
+arrive. Native state retained across Dart hot restart can also produce a stopped
+notice until startup discovery replaces its already-consumed wire.
+
 The same single FRB stream also carries:
 
 - **Topology events.** The pump also registers a per-speaker

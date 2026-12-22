@@ -49,6 +49,10 @@ Externally tested and packaged for signed Android and Windows distribution. Afte
 
 ## Project-bound open items
 
+### Discovery retries and scan coordination
+
+Installed Riverpod 3.2.1 retries eligible failures from Discovery's initial and invalidation builds up to ten times by default; each attempt can perform a full SSDP scan. Manual `rediscover()` assigns an `AsyncValue.guard` result and does not use that build-error retry path. Assess an explicit discovery retry budget against LAN politeness, distinguish pending retries from final failures in Home, and coordinate automatic rebuilds with user scans so serialized native work does not become back-to-back scans. These are source-derived findings, not measured runtime traffic. The event-stream recovery fix disables retries only for the single-use event subscription and guards duplicate user submissions; it does not resolve this broader discovery policy. Schedule this follow-up separately without expanding the event-stream fix implicitly.
+
 ### Speaker health
 
 Command failures reveal network unreachability, not power state. The UI uses "Unreachable" and offers rescanning. A speaker that goes silent while idle may remain apparently healthy until a command fails.

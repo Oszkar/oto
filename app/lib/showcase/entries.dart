@@ -85,8 +85,36 @@ final List<Entry> entries = [
   Entry(
     section: 'Home',
     name: 'Ready',
+    household: healthyHousehold,
+    homeState: HomeReady(healthyHousehold),
+    build: () => const HomeScreen(),
+  ),
+  Entry(
+    section: 'Home',
+    name: 'Some rooms unreachable',
     household: demoHousehold,
-    homeState: const HomeReady(demoHousehold),
+    homeState: const HomeWithNotice(demoHousehold, HomeNotice.someUnreachable),
+    build: () => const HomeScreen(),
+  ),
+
+  Entry(
+    section: 'Home',
+    name: 'Live updates stopped',
+    household: demoHousehold,
+    homeState: const HomeWithNotice(
+      demoHousehold,
+      HomeNotice.liveUpdatesStopped,
+    ),
+    build: () => const HomeScreen(),
+  ),
+  Entry(
+    section: 'Home',
+    name: 'Live updates reconnecting',
+    household: demoHousehold,
+    homeState: const HomeWithNotice(
+      demoHousehold,
+      HomeNotice.liveUpdatesReconnecting,
+    ),
     build: () => const HomeScreen(),
   ),
   Entry(

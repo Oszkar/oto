@@ -48,4 +48,4 @@ final class HomeViewStateProvider
   }
 }
 
-String _$homeViewStateHash() => r'95ef8b907408a1e248fd95469f91107beabf5152';
+String _$homeViewStateHash() => r'172ee052d1bea0e899f9cf2b6606a9b17253204e';

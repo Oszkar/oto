@@ -108,7 +108,7 @@ final class DiscoveryProvider
   Discovery create() => Discovery();
 }
 
-String _$discoveryHash() => r'dc9cf374a56ddf9c9c8b41a8ae36f81affe8e7ef';
+String _$discoveryHash() => r'5ddd36b1710f9b12a77cc141ae49c6a59e116067';
 
 /// LAN discovery + the v0.5.1 topology fast-path.
 ///
@@ -264,7 +264,7 @@ final class DiscoveryRetryingProvider
         argument: null,
         retry: null,
         name: r'discoveryRetryingProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -285,7 +285,7 @@ final class DiscoveryRetryingProvider
   }
 }
 
-String _$discoveryRetryingHash() => r'f379d808a43d4ec90d3cb90690e553c103419d0b';
+String _$discoveryRetryingHash() => r'e03708878f63fb151bf6f58a60d5ee2e241cc9f1';
 
 abstract class _$DiscoveryRetrying extends $Notifier<bool> {
   bool build();
