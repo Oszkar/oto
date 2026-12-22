@@ -24,17 +24,10 @@ oto is a side project, primarily built with agentic engineering methods. The nam
 
 - Discover Sonos rooms on your LAN, including hosts with multiple network interfaces.
 - Play, pause, skip tracks, and control room or group volume and mute.
-- Group and ungroup rooms, with live topology and playback updates. Unchanged topology notifications preserve subscriptions even when startup notifications arrive late.
-- If the live-update stream reports an error or closes, Home keeps cached rooms visible and offers a network scan. If events simply stop arriving while the stream stays open, no notice appears. A new subscription stays marked as reconnecting until an event arrives; the app does not automatically rescan to recover the stream. The notice appears on Home, and speaker reachability can remain stale while events are unavailable.
+- Group and ungroup rooms, with live topology and playback updates.
+- Keep the last known rooms visible if live updates stop, with a notice on Home and a button to scan the network. The notice appears when the update stream reports an error or closes, not when updates simply go quiet.
 - View Now Playing metadata and track progress.
 - Use phone, tablet, and desktop layouts with light/dark themes and local preferences.
-
-Device observations remain authoritative during optimistic controls: a failed
-command restores the latest observed value, or its successful predecessor when
-no newer observation has arrived. A user scan clears displayed unreachable
-errors to permit another attempt; every subsequent command reports fresh health
-evidence. Room controls and open details follow speaker/coordinator identity
-through regrouping, and responsive overlays retain valid action lifetimes.
 
 ## Scope
 
@@ -86,9 +79,6 @@ Allow oto's outbound SSDP multicast to UDP port 1900 and the replies to its per-
 Discovery validates SSDP replies against their sender and retains up to 32 distinct hosts. Each topology lookup tries at most 8 distinct hosts, with a 30-second check before each attempt. The three-second SSDP receive window is shared across interfaces; the complete scan can take longer due to SOAP and initialization. These limits do not cap the speakers returned by a successful topology lookup or authenticate LAN peers.
 
 On Android, oto acquires a Wi-Fi `MulticastLock` around discovery. GENA notifications use unicast TCP. With mobile data enabled, some carrier addresses can make the SDK advertise an address the speakers cannot reach; updates then arrive late through polling. Turning mobile data off and restarting oto avoids this. Protocol details and discovery limitations are in [Sonos notes](docs/sonos-notes.md#ssdp-discovery).
-
-Sonos SOAP and live events use the aligned SDK 0.11.2 crates from crates.io.
-oto retains its own bounded discovery and explicit multicast interface selection.
 
 ## Repository guide
 

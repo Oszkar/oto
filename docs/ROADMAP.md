@@ -17,31 +17,46 @@ Milestone status and forward scope. [Architecture](ARCHITECTURE.md) describes th
 | v0.6.2 | released | **UI: settings + states** - settings plus a Home presentation state model |
 | v0.6.3 | released | **UI: responsive** - tablet master-detail, desktop three-pane |
 | v0.6.4 | released | **UI: mute + honest failure** - mute controls, command-failure surfacing, recovery from unreachable state |
-| v0.6.5 | release candidate | Bounded discovery, command and UI fixes, and Sonos SDK 0.11.2 |
-| v0.7.0 | planned | **Hardening + test distribution** - discovery and event recovery, polish, persistent Android and Windows downloads |
+| v0.6.5 | released | Bounded discovery, command and UI fixes, and Sonos SDK 0.11.2 |
+| v0.7.0 | planned | **Reliability** - live-update recovery, Sonos SDK upgrade, slow Android updates, limited discovery retries |
+| v0.8.0 | planned | **Test distribution** - signed Android APK and Windows ZIP as persistent downloads |
 | v1.0   | future | Stable - externally tested, packaged |
 
-## v0.7 - Hardening + test distribution
+## v0.7 - Reliability
 
-Deliver in this order, keeping the existing core types, `Wire` trait, and FRB surface:
+Make the existing features dependable, keeping the current core types, `Wire` trait, and FRB surface:
 
-1. **Bound and validate discovery.** Require status `200`, the expected `ST`, and a `LOCATION` host matching the responder IP. Cap distinct candidate hosts and follow-up SOAP attempts. Check the receive deadline inside socket draining as well as around polling so continuous traffic cannot extend discovery indefinitely. Preserve explicit multicast egress and multi-interface discovery. Test malformed responses, duplicates, candidate limits, sustained traffic, and quiet-interface fairness; revalidate on hardware. See [known constraints](ARCHITECTURE.md#known-constraints).
-2. **Make event-stream failure recoverable.** Close [the silent Dart stream-error gap](https://github.com/Oszkar/oto/issues/148): preserve cached rooms, indicate that live updates stopped, and offer an explicit rescan through existing discovery orchestration. Do not blindly retry subscription on the same wire, whose receiver is single-use. Any automatic recovery must have a bounded retry budget and preserve wire-generation protections.
-3. **Resolve targeted cleanup.** Keep the debug FRB mock-injection seam required by the Windows integration gate and correct its stale removal TODO. Verify SOAP rejection/unreachability mapping against the pinned SDK; retain string matching if no suitable structured discriminator exists. Reassess XML advisory exceptions alongside SSDP hardening: matching the sender does not authenticate a LAN peer. Defer exact multi-monitor bounds unless dogfooding establishes a need for the additional dependency.
-4. **Provide persistent test downloads.** Attach a release-mode Android APK signed with a stable, dedicated test-distribution key and an unsigned Windows x64 portable release ZIP to a draft GitHub Release. Include versioned filenames, SHA-256 checksums, source commit/build provenance, and installation instructions. Android test distribution uses a separate application identity from future Play distribution. See the [planned release process](../RELEASING.md#planned-v070-test-distribution).
-5. **Dogfood and accept the final candidate.** Exercise active playback, rapid volume/mute commands, regrouping, failed discovery, event recovery, resume after sleep, and desktop resizing on Windows and Android. Include real multi-NIC discovery and subscription renewal. Fix reproducible issues in existing functionality.
+1. **Recover from stopped live updates.** On `main`, not yet released. When the event stream fails, Home keeps cached rooms, says that live updates stopped, and offers a network scan. See [Live events](ARCHITECTURE.md#live-events).
+2. **[Upgrade the Sonos SDK](https://github.com/Oszkar/oto/issues/195).** Move to 0.15.2 and rebuild the event setup and teardown around its new subscription API. Replace the error-text matching with the SDK's structured errors. Keep oto's own SSDP discovery, which still has safeguards the SDK lacks. One accepted limitation: after a failed connection, the new SDK rejects every request to that speaker for 30 seconds, so a network scan can fail just after Wi-Fi returns.
+3. **[Investigate slow Android updates](https://github.com/Oszkar/oto/issues/172).** Compare startup and update timings before and after the SDK upgrade. Close the issue only if the measurements support it.
+4. **Limit automatic discovery retries.** See [Discovery retries and scan coordination](#discovery-retries-and-scan-coordination).
+5. **Finish targeted cleanup.** Keep the debug FRB mock-injection seam required by the Windows integration gate and correct its stale removal TODO. Reassess the XML advisory exceptions: matching a reply to its sender does not authenticate a LAN peer. Defer exact multi-monitor bounds unless real use establishes a need for the additional dependency.
 
-### Release acceptance
+### v0.7 acceptance
 
-- `just check`, `just test`, Windows FRB integration, and both platform release builds pass for the final tagged candidate. Record the tested commit and workflow runs.
-- Hardware validation covers the changed SSDP behavior and active playback; mock integration alone is insufficient.
+- `just check`, `just test`, Windows FRB integration, and both platform builds pass for the release commit.
+- On real speakers, Windows and Android cover discovery, active playback, rapid volume and mute commands, external regrouping, network loss and recovery, resume after sleep, and subscription renewal. External regrouping and resume after sleep still need confirming on Windows.
+- Discovery is checked on a non-default LAN interface.
+
+## v0.8 - Test distribution
+
+Make release builds that testers can download and keep:
+
+1. **Provide persistent test downloads.** Attach a signed release-mode Android APK and an unsigned Windows x64 portable ZIP to a draft GitHub Release, with checksums, build provenance, and installation instructions. Packaging, signing, and the candidate workflow are specified in [Releasing](../RELEASING.md#planned-test-distribution).
+2. **Build Windows in CI.** The release workflow needs a Windows build, which should also settle [the open request for a Windows build job](https://github.com/Oszkar/oto/issues/125).
+3. **Dogfood the final candidate.** Use the packaged builds on Windows and Android, including desktop resizing, and fix reproducible issues in existing functionality.
+
+### v0.8 acceptance
+
+- All v0.7 checks pass again for the final tagged candidate. Record the tested commit and workflow runs.
 - Install and smoke-test the exact APK and complete Windows ZIP intended for publication. Confirm Android upgrade continuity between builds signed with the test key, and Windows launch on a clean machine without development tooling.
-- Publish the already-tested draft assets without rebuilding. GitHub Release assets provide persistence beyond Actions artifact retention.
-- Update versions, changelog, installation instructions, and release status. The expected version is `0.7.0+13` if no intervening release increments the build number.
+- Publish the already-tested draft assets without rebuilding.
 
 ### Outside this milestone
 
-Google Play publishing, production Android signing, Windows installers/code signing, new playback features, and the coordinated [Flutter/Riverpod/FRB toolchain upgrade](https://github.com/Oszkar/oto/issues/168). Google Play is a future distribution preference; an approved Play account is not a prerequisite for v0.7.0 test downloads.
+Google Play publishing, production Android signing, Windows installers and code signing, and new playback features. Google Play is a future distribution preference; an approved Play account is not a prerequisite for test downloads.
+
+The coordinated [Flutter/Riverpod/FRB toolchain upgrade](https://github.com/Oszkar/oto/issues/168) is separate work, planned between v0.7 and v0.8.
 
 ## v1.0 - Stable
 
@@ -51,7 +66,7 @@ Externally tested and packaged for signed Android and Windows distribution. Afte
 
 ### Discovery retries and scan coordination
 
-Installed Riverpod 3.2.1 retries eligible failures from Discovery's initial and invalidation builds up to ten times by default; each attempt can perform a full SSDP scan. Manual `rediscover()` assigns an `AsyncValue.guard` result and does not use that build-error retry path. Assess an explicit discovery retry budget against LAN politeness, distinguish pending retries from final failures in Home, and coordinate automatic rebuilds with user scans so serialized native work does not become back-to-back scans. These are source-derived findings, not measured runtime traffic. The event-stream recovery fix disables retries only for the single-use event subscription and guards duplicate user submissions; it does not resolve this broader discovery policy. Schedule this follow-up separately without expanding the event-stream fix implicitly.
+When automatic discovery fails, Riverpod 3.2.1 retries it up to ten times by default, and each attempt can perform a full SSDP scan. User scans do not use that retry path, and event-stream recovery does not change it. Set an explicit retry budget suited to a home network, distinguish pending retries from final failures in Home, and coordinate automatic rebuilds with user scans so they do not become back-to-back scans. These findings come from reading the source, not from measured traffic.
 
 ### Speaker health
 
@@ -61,7 +76,7 @@ Revisit only if real use shows that command-time health is insufficient. Possibl
 
 ### Live-update delivery
 
-On Android with mobile data enabled, the SDK can advertise a callback address the speakers cannot reach, leaving oto on delayed polling. The fix belongs upstream: select the callback address from the interface on the speaker's subnet. Moving to SDK 0.15.2 does not resolve it. A narrow handoff race also remains: a stream requested for one wire can take the receiver of a wire installed moments later, whose own subscription then fails and shows the stopped notice until another scan. Fixing it requires the bridge subscription to name the generation it may consume. Also investigate irregular event delivery and the temporary false playing state after an external regroup. Observations are in [Sonos notes](sonos-notes.md#sdk-polling-and-renewal).
+On Android with mobile data enabled, the SDK can advertise a callback address the speakers cannot reach, leaving oto on delayed polling. The fix belongs upstream: select the callback address from the interface on the speaker's subnet. Moving to SDK 0.15.2 does not resolve it. A narrow handoff race also remains: a stream requested for one wire can take the receiver of a wire installed moments later, whose own subscription then fails and shows the stopped notice until another scan. Fixing it requires the bridge subscription to name the generation it may consume. Also investigate irregular event delivery and the temporary false playing state after an external regroup. Radio ads can show a long raw URL as the track title. Protocol observations are in [Sonos notes](sonos-notes.md#sdk-polling-and-renewal).
 
 ### Upstream SSDP safeguards
 

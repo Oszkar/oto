@@ -1,6 +1,6 @@
 # Sonos protocol & SDK notes
 
-Durable reference for how oto talks to Sonos: UPnP/SOAP behaviors, the `sonos-api` crate at the pinned `=0.11.2`, and the load-bearing facts learned from hardware spikes. Historical observations below name the SDK version used at the time.
+Durable reference for how oto talks to Sonos: UPnP/SOAP behaviors, the pinned `sonos-api` crate, and the load-bearing facts learned from hardware spikes. Historical observations below name the SDK version used at the time.
 
 Audience: anyone touching `oto-wire`. If you're touching the GENA event path, the [Event model](#event-model) section is the one to read first.
 
@@ -8,7 +8,7 @@ Audience: anyone touching `oto-wire`. If you're touching the GENA event path, th
 
 ## Dependency pin
 
-- `sonos-api = "=0.11.2"` (exact), aligned with the reactive SDK crates. Re-check SOAP, discovery, events, and hardware acceptance when upgrading.
+- `sonos-api` is pinned exactly in [`native/Cargo.toml`](../native/Cargo.toml), aligned with the reactive SDK crates. Re-check SOAP, discovery, events, and hardware acceptance when upgrading.
 - All Sonos crates now resolve from crates.io. Upstream 0.8 removed the reqwest/native-TLS dependencies that required our fork; [`LOCAL_PATCHES.md`](../LOCAL_PATCHES.md) #2 records its retirement. SDK discovery uses ureq 3.6.0, shared with oto's model fetches; upstream SOAP still uses ureq 2.x.
 - `quick-xml = "=0.31.0"` (workspace). Used for DIDL-Lite parsing in `oto-wire/src/control.rs::parse_track_didl` and model-name extraction in `device_description.rs`. Already in the locked graph via `sonos-api` - unify, don't bump.
 - The `sonos-sdk` umbrella and its `test-support` tree are **not** in oto-wire's dependency graph (dropped at v0.3). v0.4 live events add the upstream reactive state/event crates from the same SDK family; `sonos-api` remains the only Sonos crate used for direct SOAP commands and discovery.
@@ -29,7 +29,7 @@ Mechanics:
 - **HTTP fetch quirk (`device_description.xml`).** Sonos's embedded server replies with chunked HTTP even to an HTTP/1.0 request. A raw `TcpStream` hands chunk framing to the XML parser. `oto-wire/src/device_description.rs` uses ureq 3.6.0 with `timeout_connect` (1 s) and `timeout_global` (2 s), shared with upstream discovery's dependency. Parallel per-speaker model fetches remain best-effort: failure leaves `model = None` and discovery still succeeds.
 - **Hardware probe:** `native/crates/wire/examples/ssdp_multicast_if_probe.rs` compares M-SEARCH with and without the egress pin. The original dev LAN used the default multicast interface, so matching results there establish non-regression, not correctness on a non-default NIC.
 
-Any reachable Sonos can return the whole household. Discovery validates status `200`, the ZonePlayer `ST`, and a literal IPv4 `LOCATION` host matching the sender, retaining the first 32 distinct hosts. Full discovery, seeded discovery, and cached refresh each try at most 8 distinct topology candidates, with a 30-second check before each attempt. The receive loop rotates batches of 32 datagrams and checks its three-second deadline within each batch. In-flight SOAP, model enrichment, and subscription setup are outside the receive deadline. Sender matching does not authenticate topology or its member addresses. Hardware acceptance remains required for [v0.7](ROADMAP.md#v07---hardening--test-distribution), including a non-default LAN interface.
+Any reachable Sonos can return the whole household. Discovery validates status `200`, the ZonePlayer `ST`, and a literal IPv4 `LOCATION` host matching the sender, retaining the first 32 distinct hosts. Full discovery, seeded discovery, and cached refresh each try at most 8 distinct topology candidates, with a 30-second check before each attempt. The receive loop rotates batches of 32 datagrams and checks its three-second deadline within each batch. In-flight SOAP, model enrichment, and subscription setup are outside the receive deadline. Sender matching does not authenticate topology or its member addresses. Discovery on a non-default LAN interface still needs a [hardware check](ROADMAP.md#v07-acceptance).
 
 ## Topology - `GetZoneGroupState` SOAP
 

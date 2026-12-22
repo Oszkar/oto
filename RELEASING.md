@@ -19,14 +19,14 @@
 6. Tag the merge commit on `main`: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
 7. Create the GitHub Release for that tag; use the CHANGELOG section as the release notes.
 
-## Planned v0.7.0 test distribution
+## Planned test distribution
 
-This is the agreed target process, not an implemented workflow. The manual procedure above and debug-only build workflow remain current until this work lands. Scope and acceptance criteria live in the [roadmap](docs/ROADMAP.md#v07---hardening--test-distribution).
+This is the agreed target process for v0.8.0, not an implemented workflow. The manual procedure above and debug-only build workflow remain current until this work lands. Scope and acceptance criteria live in the [roadmap](docs/ROADMAP.md#v08---test-distribution).
 
 ### Packages and signing
 
 - **Android:** release-mode APK for the supported 64-bit ABIs, signed with a dedicated, stable test-distribution key. Use a separate application ID from future Play distribution so different signing identities do not conflict. Document the exact ID when implemented; test and future Play installs have separate local preferences. Existing debug installs are not promised an in-place migration.
-- **Windows:** unsigned x64 portable release ZIP containing the executable, Flutter data, native libraries, and required redistributable runtime files. Verify extraction and launch on a clean Windows machine; document any prerequisites and the possible unrecognized-app warning. No installer is required for v0.7.0.
+- **Windows:** unsigned x64 portable release ZIP containing the executable, Flutter data, native libraries, and required redistributable runtime files. Verify extraction and launch on a clean Windows machine; document any prerequisites and the possible unrecognized-app warning. No installer is required for v0.8.0.
 - **Metadata:** versioned asset filenames, SHA-256 checksums, source commit, workflow-run provenance, and concise install/upgrade instructions. Attach these to the GitHub Release; temporary Actions artifacts alone do not meet the persistence requirement.
 
 The project owner approved creating the dedicated Android test key and storing it and its credentials in GitHub Actions secrets, with an independently secured backup. The key and credentials must never enter the repository, artifacts, or logs. Confirm backup custody before relying on the key for update continuity. Production/Play signing remains a separate future decision.
@@ -39,6 +39,6 @@ The project owner approved creating the dedicated Android test key and storing i
 4. Install and validate those exact packages on Windows and Android, including real Sonos hardware acceptance. If a fix changes the candidate, produce and validate a new candidate with explicit provenance; do not substitute untested assets.
 5. Publish the draft after acceptance, using the changelog section as release notes. Publication must not rebuild the packages. Keep published tags and assets immutable; ship corrections under a new version.
 
-GitHub Release downloads are the v0.7.0 distribution channel. Google Play publishing is desired later, but is outside this milestone and does not require an approved Play account now. Production Android signing, Windows code signing, and Windows installers remain deferred.
+GitHub Release downloads are the v0.8.0 distribution channel. Google Play publishing is desired later, but is outside this milestone and does not require an approved Play account now. Production Android signing, Windows code signing, and Windows installers remain deferred.
 
 [semver]: https://semver.org/spec/v2.0.0.html
