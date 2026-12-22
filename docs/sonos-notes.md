@@ -242,6 +242,10 @@ The SDK supplements GENA with polling. Historical SDK 0.5.2 traces saw periodic 
 
 The callback listener uses the SDK's configured TCP port range (3400-3500 in the pinned default configuration). The speakers must be able to connect back to it.
 
+The SDK advertises one callback address for every speaker: the numerically lowest RFC 1918 address on the host, chosen without checking which interface shares the speaker's subnet. On an Android phone with mobile data enabled, a carrier-assigned `10.x` address can sort below the Wi-Fi address. Speakers then cannot deliver any NOTIFY, and oto only sees changes after the SDK's 30-second event timeout starts its polling fallback. This was reproduced with SDK 0.11.2 on 2026-12-22: oto advertised the mobile address, a bare listener on the phone's Wi-Fi address received events from both speakers, and oto received them too once mobile data was off. The selection code in SDK 0.15.2 is unchanged.
+
+In the same session both speakers answered every UNSUBSCRIBE with `412`, from the SDK and from a standalone client. Event delivery was also irregular on Windows and to the standalone listener, ranging from about a second to more than 30 seconds. Whether undeliverable subscriptions left to expire cause those delays is not established.
+
 ### Shutdown
 
 SDK manager clones share an event fanout. A held manager keeps it alive, so channel closure cannot stop a pump that itself holds a manager.
@@ -258,7 +262,7 @@ After a regroup, the old pump's coordinator maps are stale. It temporarily drops
 
 ### Repeated events and connectivity
 
-Track changes can emit intermediate and resolved metadata; apply later values rather than assuming one event per track. `Transitioning` is a real playback state. Group-volume writes can also emit per-member volume changes; the group master uses the separate `GroupVolume` event, not an inferred average of room volumes.
+Track changes can emit intermediate and resolved metadata; apply later values rather than assuming one event per track. `Transitioning` is a real playback state. A speaker joining a group can report `PLAYING` with an `x-rincon:` track URI while the group is stopped; if that event arrives before the topology refresh, oto can briefly show the room as playing. Group-volume writes can also emit per-member volume changes; the group master uses the separate `GroupVolume` event, not an inferred average of room volumes.
 
 Historical acceptance observed subscriptions recovering after a 20-30 second host-network outage. That does not establish recovery after longer outages or guarantee that every missed value is replayed. Health events currently report command-time network failure/recovery; idle silence can remain undetected.
 

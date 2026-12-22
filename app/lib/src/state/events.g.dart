@@ -8,6 +8,59 @@ part of 'events.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+
+@ProviderFor(EventHealth)
+final eventHealthProvider = EventHealthProvider._();
+
+final class EventHealthProvider
+    extends $NotifierProvider<EventHealth, EventStreamHealth> {
+  EventHealthProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'eventHealthProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$eventHealthHash();
+
+  @$internal
+  @override
+  EventHealth create() => EventHealth();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(EventStreamHealth value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<EventStreamHealth>(value),
+    );
+  }
+}
+
+String _$eventHealthHash() => r'9ab7dd3d8b6d287984b260492a840a94cd4b62a5';
+
+abstract class _$EventHealth extends $Notifier<EventStreamHealth> {
+  EventStreamHealth build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref = this.ref as $Ref<EventStreamHealth, EventStreamHealth>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<EventStreamHealth, EventStreamHealth>,
+              EventStreamHealth,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}
+
 /// Reads the authoritative wire generation from Rust. Extracted behind an
 /// overridable provider so [wireGeneration]'s keying logic is unit-testable
 /// without FRB (a test injects a controllable counter). The default tears off
@@ -321,7 +374,7 @@ final class ChangeEventsProvider
     : super(
         from: null,
         argument: null,
-        retry: null,
+        retry: _neverRetry,
         name: r'changeEventsProvider',
         isAutoDispose: false,
         dependencies: null,
@@ -336,7 +389,7 @@ final class ChangeEventsProvider
   ChangeEvents create() => ChangeEvents();
 }
 
-String _$changeEventsHash() => r'1dd90e7e2877c21b85d92fb6dfcf147b22c87394';
+String _$changeEventsHash() => r'4166f592042ef803c6a8b5f6dd41fef491fb69d9';
 
 /// Single-consumer stream of ChangeEvents from Rust. Re-subscribes once per
 /// **new wire** - keyed on [wireGenerationProvider], which only changes on a

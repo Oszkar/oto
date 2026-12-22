@@ -5,12 +5,84 @@
 /// spec § 7 "discover() ↔ active-subscription orchestration".
 library;
 
+import 'dart:async';
+import 'dart:developer' as developer;
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../rust/api.dart' as rust_api;
 import 'discovery.dart';
 
 part 'events.g.dart';
+
+enum EventStreamStatus { inactive, connecting, live, stopped }
+
+/// Delivery health is independent of the cached rooms' reachability.
+class EventStreamHealth {
+  const EventStreamHealth({
+    this.status = EventStreamStatus.inactive,
+    this.generation,
+    this.awaitingRecovery = false,
+    this.error,
+    this.stackTrace,
+  });
+
+  final EventStreamStatus status;
+  final BigInt? generation;
+  final bool awaitingRecovery;
+  final Object? error;
+  final StackTrace? stackTrace;
+}
+
+@Riverpod(keepAlive: true)
+class EventHealth extends _$EventHealth {
+  @override
+  EventStreamHealth build() => const EventStreamHealth();
+
+  void connecting(BigInt? generation) {
+    state = EventStreamHealth(
+      status: generation == null
+          ? EventStreamStatus.inactive
+          : EventStreamStatus.connecting,
+      generation: generation,
+      awaitingRecovery: generation != null && state.awaitingRecovery,
+    );
+  }
+
+  void live(BigInt generation) {
+    if (state.status == EventStreamStatus.live &&
+        state.generation == generation) {
+      return;
+    }
+    state = EventStreamHealth(
+      status: EventStreamStatus.live,
+      generation: generation,
+    );
+  }
+
+  void stopped(BigInt generation, Object error, StackTrace stackTrace) {
+    if (state.status == EventStreamStatus.stopped &&
+        state.generation == generation) {
+      return;
+    }
+    state = EventStreamHealth(
+      status: EventStreamStatus.stopped,
+      generation: generation,
+      awaitingRecovery: true,
+      error: error,
+      stackTrace: stackTrace,
+    );
+    developer.log(
+      'Live updates stopped for wire generation $generation',
+      name: 'oto.events',
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
+}
+
+// A retry would try to take the same single-use Rust receiver again.
+Duration? _neverRetry(int retryCount, Object error) => null;
 
 /// Reads the authoritative wire generation from Rust. Extracted behind an
 /// overridable provider so [wireGeneration]'s keying logic is unit-testable
@@ -87,16 +159,65 @@ Stream<rust_api.ChangeEventDto> Function() changeEventStreamFactory(Ref ref) =>
 /// Keeping it alive for the app lifetime avoids that class of bug; it still
 /// rebuilds on a new wire generation, so the FRB stream restarts cleanly on
 /// wire replacement - the intended lifecycle boundary.
-@Riverpod(keepAlive: true)
+@Riverpod(keepAlive: true, retry: _neverRetry)
 class ChangeEvents extends _$ChangeEvents {
   @override
   Stream<rust_api.ChangeEventDto> build() {
     final generation = ref.watch(wireGenerationProvider);
+    final readGeneration = ref.watch(wireGenerationReaderProvider);
+    final lifecycle = ref;
+    var active = true;
+    ref.onDispose(() => active = false);
+    bool current() =>
+        active &&
+        lifecycle.mounted &&
+        readGeneration() == (generation ?? BigInt.zero);
+
+    // Even synchronous factory failures occur during provider initialization.
+    // Publish later, in observation order, and recheck the captured lifecycle.
+    void publish(void Function(EventHealth health) update) {
+      scheduleMicrotask(() {
+        if (current()) update(lifecycle.read(eventHealthProvider.notifier));
+      });
+    }
+
+    publish((health) => health.connecting(generation));
     if (generation == null) {
       // No wire installed yet - nothing to subscribe to.
       return const Stream<rust_api.ChangeEventDto>.empty();
     }
-    return ref.watch(changeEventStreamFactoryProvider)();
+    final factory = ref.watch(changeEventStreamFactoryProvider);
+    Stream<rust_api.ChangeEventDto> stream;
+    try {
+      stream = factory();
+    } catch (error, stackTrace) {
+      publish((health) => health.stopped(generation, error, stackTrace));
+      return Stream.error(error, stackTrace);
+    }
+    return stream.transform(
+      StreamTransformer.fromHandlers(
+        handleData: (event, sink) {
+          if (!current()) return;
+          publish((health) => health.live(generation));
+          sink.add(event);
+        },
+        handleError: (Object error, StackTrace stackTrace, sink) {
+          if (!current()) return;
+          publish((health) => health.stopped(generation, error, stackTrace));
+          sink.addError(error, stackTrace);
+        },
+        handleDone: (sink) {
+          publish(
+            (health) => health.stopped(
+              generation,
+              StateError('Live event stream closed'),
+              StackTrace.current,
+            ),
+          );
+          sink.close();
+        },
+      ),
+    );
   }
 
   /// These are observations, not a value snapshot. An equal consecutive event

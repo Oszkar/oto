@@ -70,14 +70,19 @@ class HomeStatusBanner extends ConsumerWidget {
     super.key,
     required this.message,
     this.showRetry = true,
+    this.actionLabel = 'Retry',
   });
 
   final String message;
   final bool showRetry;
+  final String actionLabel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final oto = context.oto;
+    final pending =
+        ref.watch(discoveryRetryingProvider) ||
+        ref.watch(discoveryProvider).isLoading;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         Space.gutter12,
@@ -95,24 +100,36 @@ class HomeStatusBanner extends ConsumerWidget {
           border: Border.all(color: oto.line),
           borderRadius: BorderRadius.circular(Radius_.input9),
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            OtoIcon('wifiOff', size: 16, color: oto.ink2),
-            const SizedBox(width: Space.md8),
-            Expanded(
-              child: Text(
-                message,
-                style: TextStyles.bodySm.copyWith(color: oto.ink2),
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                OtoIcon('wifiOff', size: 16, color: oto.ink2),
+                const SizedBox(width: Space.md8),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: TextStyles.bodySm.copyWith(color: oto.ink2),
+                  ),
+                ),
+              ],
             ),
             if (showRetry) ...[
-              const SizedBox(width: Space.md8),
-              TextButton.icon(
-                onPressed: () => unawaited(
-                  ref.read(discoveryProvider.notifier).rediscover(),
+              const SizedBox(height: Space.xs4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: pending
+                      ? null
+                      : () => unawaited(
+                          ref.read(discoveryProvider.notifier).rediscover(),
+                        ),
+                  icon: const OtoIcon('search', size: 14),
+                  label: Text(actionLabel),
                 ),
-                icon: const OtoIcon('search', size: 14),
-                label: const Text('Retry'),
               ),
             ],
           ],

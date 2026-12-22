@@ -1,6 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'discovery.dart';
+import 'events.dart';
 import 'household.dart';
 import 'model/household.dart';
 
@@ -113,11 +114,30 @@ class HomeAllUnreachable extends HomeViewState {
   int get hashCode => household.hashCode;
 }
 
+enum HomeNotice { liveUpdatesStopped, liveUpdatesReconnecting, someUnreachable }
+
+class HomeWithNotice extends HomeViewState {
+  const HomeWithNotice(this.household, this.notice);
+
+  final Household household;
+  final HomeNotice notice;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HomeWithNotice &&
+      household == other.household &&
+      notice == other.notice;
+
+  @override
+  int get hashCode => Object.hash(household, notice);
+}
+
 @riverpod
 HomeViewState homeViewState(Ref ref) {
   final discovery = ref.watch(discoveryProvider);
   final isRetryingDiscovery = ref.watch(discoveryRetryingProvider);
   final household = ref.watch(householdProvider);
+  final health = ref.watch(eventHealthProvider);
   final hasCache = household.rooms.isNotEmpty || household.groups.isNotEmpty;
 
   if (isRetryingDiscovery && discovery.isLoading) {
@@ -154,6 +174,14 @@ HomeViewState homeViewState(Ref ref) {
     return const HomeInitialLoading();
   }
 
+  if (health.status == EventStreamStatus.stopped) {
+    return HomeWithNotice(household, HomeNotice.liveUpdatesStopped);
+  }
+  if (health.status == EventStreamStatus.connecting &&
+      health.awaitingRecovery) {
+    return HomeWithNotice(household, HomeNotice.liveUpdatesReconnecting);
+  }
+
   // Rooms exist but nothing answers: offer the way out. Checked last so it
   // never pre-empts loading / error / empty, which have their own affordances.
   // `isNotEmpty` is load-bearing: `every` is vacuously true on no rooms, and
@@ -164,5 +192,7 @@ HomeViewState homeViewState(Ref ref) {
       household.rooms.values.every((r) => !r.online);
   return allUnreachable
       ? HomeAllUnreachable(household)
+      : household.rooms.values.any((r) => !r.online)
+      ? HomeWithNotice(household, HomeNotice.someUnreachable)
       : HomeReady(household);
 }

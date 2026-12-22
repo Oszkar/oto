@@ -157,6 +157,7 @@ ProviderContainer _container({
   Household household = const Household(),
 }) {
   final container = ProviderContainer(
+    retry: (count, error) => null,
     overrides: [
       discoveryProvider.overrideWith(discovery),
       householdProvider.overrideWith(() => FixtureHousehold(household)),
@@ -181,6 +182,7 @@ ProviderContainer _containerWithRealHousehold({
   required Discovery Function() discovery,
 }) {
   final container = ProviderContainer(
+    retry: (count, error) => null,
     overrides: [
       discoveryProvider.overrideWith(discovery),
       changeEventsProvider.overrideWithBuild(
@@ -438,7 +440,7 @@ void main() {
       expect(state, isNot(isA<HomeAllUnreachable>()));
     });
 
-    test('one reachable room keeps it HomeReady', () async {
+    test('partial outage has a presentation notice', () async {
       final container = _container(
         discovery: () => _DataDiscovery(_oneRoomTopology),
         household: _partlyUnreachableHousehold,
@@ -448,11 +450,41 @@ void main() {
 
       expect(
         state,
-        isA<HomeReady>(),
-        reason:
-            'a single dead speaker is a per-card concern; the whole-household '
-            'banner would be over-claiming',
+        const HomeWithNotice(
+          _partlyUnreachableHousehold,
+          HomeNotice.someUnreachable,
+        ),
       );
     });
+  });
+
+  test('stream health precedes room health but not discovery', () async {
+    final c = _container(
+      discovery: () => _DataDiscovery(_oneRoomTopology),
+      household: _unreachableHousehold,
+    );
+    await _settledState(c);
+    final health = c.read(eventHealthProvider.notifier);
+    health.stopped(BigInt.one, Exception('closed'), StackTrace.current);
+    expect(
+      c.read(homeViewStateProvider),
+      const HomeWithNotice(
+        _unreachableHousehold,
+        HomeNotice.liveUpdatesStopped,
+      ),
+    );
+    health.connecting(BigInt.two);
+    expect(
+      c.read(homeViewStateProvider),
+      const HomeWithNotice(
+        _unreachableHousehold,
+        HomeNotice.liveUpdatesReconnecting,
+      ),
+    );
+    health.live(BigInt.two);
+    expect(c.read(homeViewStateProvider), isA<HomeAllUnreachable>());
+    health.stopped(BigInt.two, Exception('closed'), StackTrace.current);
+    c.invalidate(discoveryProvider);
+    expect(c.read(homeViewStateProvider), isA<HomeDiscoveringWithCache>());
   });
 }

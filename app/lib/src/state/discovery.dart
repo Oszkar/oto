@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart'
     show MissingPluginException, PlatformException;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -75,31 +76,51 @@ class Discovery extends _$Discovery {
 
   /// Set by [rediscover] and consumed by the next [build]. A bare "this was a
   /// full discovery" label was wrong: `ref.invalidate(discoveryProvider)` also
-  /// re-runs `build()`, and those callers are automatic. Invalidation
-  /// constructs a FRESH notifier, so this flag resets to false for them - only
-  /// [rediscover], which calls `build()` on the existing instance, can set it.
+  /// re-runs `build()`, and those callers are automatic. Invalidation retains
+  /// the notifier, so `build()` must consume this flag before awaiting work.
+  /// Only [rediscover] sets it immediately before calling `build()`.
   bool _userRequested = false;
+  Object? _publishToken;
+
+  /// The raw native scan. Overridable so tests can drive the real [build]
+  /// without FRB.
+  @visibleForTesting
+  Future<rust_api.Topology> scan() => rust_api.discover();
 
   @override
   Future<rust_api.Topology> build() async {
+    final token = Object();
+    _publishToken = token;
+    final lifecycle = ref;
+    var active = true;
+    ref.onDispose(() => active = false);
     // Read-and-clear up front, so a throwing discover still consumes the flag
     // and a later automatic rebuild cannot inherit it.
     final source = _userRequested
         ? TopologySource.userScan
         : TopologySource.automatic;
     _userRequested = false;
+    final installs = ref.read(wireInstallSignalProvider.notifier);
+    void accept(rust_api.Topology topo) {
+      if (active && lifecycle.mounted && identical(_publishToken, token)) {
+        lastPublish = (topology: topo, source: source);
+      } else {
+        _reconcileSupersededInstall(topo, installs);
+      }
+    }
+
     if (Platform.isAndroid) {
       final acquired = await _tryLock(AndroidMulticastLock.acquire);
       try {
-        final topo = await rust_api.discover();
-        lastPublish = (topology: topo, source: source);
+        final topo = await scan();
+        accept(topo);
         return topo;
       } finally {
         if (acquired) await _tryLock(AndroidMulticastLock.release);
       }
     }
-    final topo = await rust_api.discover();
-    lastPublish = (topology: topo, source: source);
+    final topo = await scan();
+    accept(topo);
     return topo;
   }
 
@@ -112,15 +133,20 @@ class Discovery extends _$Discovery {
   /// the authoritative Rust generation, not `discovery.hasValue`, so it keeps
   /// returning the installed (old) wire's generation across a failed retry.
   Future<void> rediscover() async {
+    final lifecycle = ref;
+    final retrying = ref.read(discoveryRetryingProvider.notifier);
+    if (ref.read(discoveryRetryingProvider) || state.isLoading) return;
+    final operation = retrying.begin();
+    var active = true;
+    ref.onDispose(() => active = false);
     // The one path the user drives. `build()` consumes this.
     _userRequested = true;
-    final retrying = ref.read(discoveryRetryingProvider.notifier);
-    retrying.setRetrying(true);
     state = const AsyncLoading();
     try {
-      state = await AsyncValue.guard(build);
+      final result = await AsyncValue.guard(build);
+      if (active && lifecycle.mounted) state = result;
     } finally {
-      retrying.setRetrying(false);
+      retrying.finish(operation);
     }
   }
 
@@ -136,6 +162,25 @@ class Discovery extends _$Discovery {
     final topo = await rust_api.refreshTopology();
     lastPublish = (topology: topo, source: TopologySource.automatic);
     _publishInstalledWire(topo);
+  }
+
+  /// Account for a scan that succeeded after a newer build replaced it.
+  ///
+  /// Riverpod drops the superseded result, but Rust still installed its wire.
+  /// The event stream must re-key onto that wire or live updates stop silently.
+  /// If the newer scan has already settled, this topology is also the installed
+  /// one, so publish it, as automatic because the user's request is obsolete.
+  /// If the newer scan is still running, it publishes its own topology.
+  void _reconcileSupersededInstall(
+    rust_api.Topology topology,
+    WireInstallSignal installs,
+  ) {
+    if (ref.mounted && !state.isLoading) {
+      lastPublish = (topology: topology, source: TopologySource.automatic);
+      _publishInstalledWire(topology);
+    } else if (installs.ref.mounted) {
+      installs.bump();
+    }
   }
 
   /// Publish a freshly re-pulled wire's [topology] AND re-key the event stream.
@@ -164,9 +209,9 @@ class Discovery extends _$Discovery {
 }
 
 /// A monotonic signal bumped on every wire install, whether or not that install
-/// transitions [discoveryProvider] - specifically a fast `refreshTopology()`
-/// after a no-op regroup, whose topology is equivalent to the one already
-/// published. `wireGenerationProvider` (events.dart) watches this to
+/// transitions [discoveryProvider] - a fast `refreshTopology()` after a no-op
+/// regroup, whose topology is equivalent to the one already published, or a
+/// superseded scan whose result Riverpod drops. `wireGenerationProvider` (events.dart) watches this to
 /// force a re-read of the Rust generation so the event stream re-subscribes
 /// against the new wire. Lives here because [Discovery] owns the wire lifecycle
 /// and is the sole bumper; `events.dart` only consumes it (keeps the dependency
@@ -184,12 +229,24 @@ class WireInstallSignal extends _$WireInstallSignal {
   void bump() => state = state + 1;
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 class DiscoveryRetrying extends _$DiscoveryRetrying {
+  Object? _operation;
   @override
   bool build() => false;
 
-  void setRetrying(bool value) => state = value;
+  Object begin() {
+    final operation = Object();
+    _operation = operation;
+    state = true;
+    return operation;
+  }
+
+  void finish(Object operation) {
+    if (!ref.mounted || !identical(_operation, operation)) return;
+    _operation = null;
+    state = false;
+  }
 }
 
 /// Run a multicast-lock op, swallowing a `PlatformException` (lock is

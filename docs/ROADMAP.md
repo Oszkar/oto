@@ -49,11 +49,19 @@ Externally tested and packaged for signed Android and Windows distribution. Afte
 
 ## Project-bound open items
 
+### Discovery retries and scan coordination
+
+Installed Riverpod 3.2.1 retries eligible failures from Discovery's initial and invalidation builds up to ten times by default; each attempt can perform a full SSDP scan. Manual `rediscover()` assigns an `AsyncValue.guard` result and does not use that build-error retry path. Assess an explicit discovery retry budget against LAN politeness, distinguish pending retries from final failures in Home, and coordinate automatic rebuilds with user scans so serialized native work does not become back-to-back scans. These are source-derived findings, not measured runtime traffic. The event-stream recovery fix disables retries only for the single-use event subscription and guards duplicate user submissions; it does not resolve this broader discovery policy. Schedule this follow-up separately without expanding the event-stream fix implicitly.
+
 ### Speaker health
 
 Command failures reveal network unreachability, not power state. The UI uses "Unreachable" and offers rescanning. A speaker that goes silent while idle may remain apparently healthy until a command fails.
 
 Revisit only if real use shows that command-time health is insufficient. Possible post-1.0 fixes are SDK subscription-failure reporting, a tracing adapter (brittle if tied to log strings), or a bounded heartbeat/last-NOTIFY check (additional traffic and false-positive risk). None can infer power state from silence alone.
+
+### Live-update delivery
+
+On Android with mobile data enabled, the SDK can advertise a callback address the speakers cannot reach, leaving oto on delayed polling. The fix belongs upstream: select the callback address from the interface on the speaker's subnet. Moving to SDK 0.15.2 does not resolve it. A narrow handoff race also remains: a stream requested for one wire can take the receiver of a wire installed moments later, whose own subscription then fails and shows the stopped notice until another scan. Fixing it requires the bridge subscription to name the generation it may consume. Also investigate irregular event delivery and the temporary false playing state after an external regroup. Observations are in [Sonos notes](sonos-notes.md#sdk-polling-and-renewal).
 
 ### Upstream SSDP safeguards
 
