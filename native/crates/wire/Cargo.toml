@@ -26,7 +26,7 @@ oto-core = { workspace = true }
 # UPnP SOAP client for control operations (play/pause/next/previous/
 # volume/mute/state). Direct dep; SonosClient + services::av_transport /
 # rendering_control are not re-exported by any other dep.
-# Pin =0.8.0 (workspace).
+# Exact pin in the workspace manifest.
 sonos-api = { workspace = true }
 # Local interface enumeration for multi-NIC SSDP — std has no API for
 # this. §7-approved (2026-05-15); contained to oto-wire. Win+Android+*nix.
@@ -59,20 +59,12 @@ ureq = { workspace = true }
 # see the tracing-subscriber dev-dependency below for hardware-test use.
 tracing = { workspace = true }
 
-# v0.4 reactive event stack. `oto-wire` is the only crate that
-# touches the Sonos SDK family (AGENTS.md §4). Pump thread in
-# `events.rs` wraps `StateManager` + `SonosEventManager` watches into
-# one `mpsc::Sender<ChangeEvent>`.
+# Reactive event stack. `oto-wire` is the only crate that touches the
+# Sonos SDK family (AGENTS.md §4). The pump thread in `events.rs` turns
+# `StateManager` changes into one `mpsc::Sender<ChangeEvent>`.
 sonos-sdk-state = { workspace = true }
-sonos-sdk-event-manager = { workspace = true }
-# `stream` + `callback-server` are reached transitively (event-manager →
-# stream → callback-server); their types are not named directly in `src/`.
-# Declared explicitly anyway so the workspace `=0.8.0` pin actually binds
-# them (a `[workspace.dependencies]` entry only pins what a crate
-# references) — this holds the WHOLE reactive stack at the
-# aligned SDK 0.8.0. Not dead deps; do not drop.
-sonos-sdk-stream = { workspace = true }
-sonos-sdk-callback-server = { workspace = true }
+# Only for the `Device` type `StateManager::add_devices` takes.
+sonos-sdk-discovery = { workspace = true }
 
 [dev-dependencies]
 # Surfaces SDK tracing logs to stderr during interactive hardware tests

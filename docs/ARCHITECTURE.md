@@ -152,34 +152,22 @@ The trait groups discovery/topology, playback, per-speaker and group controls, p
 
 `DiscoverySnapshot` is built from lean identity types (`SpeakerIdentity` / `GroupIdentity`).
 
-**Discovery.** `oto-wire` runs its own multi-interface SSDP to collect responder IPs, then issues a direct `sonos_api` `GetZoneGroupState` SOAP call to any responding speaker to retrieve the full household topology. The snapshot is built from ZoneGroupTopology members; `<Satellite Invisible="1">` children are folded into their primary speaker and never surfaced as standalone players; `<VanishedDevices>` are ignored. The direct discovery/control path uses `sonos-api` (+ `quick-xml` for DIDL-Lite), pinned exactly in [`native/Cargo.toml`](../native/Cargo.toml) and aligned with the upstream reactive SDK crates. All resolve from crates.io: SDK 0.8 removed the dependencies that required the TLS fork. Upstream discovery now probes per interface, but oto retains explicit multicast egress selection and a single absolute receive deadline. Protocol detail: [sonos-notes.md § SSDP discovery](sonos-notes.md#ssdp-discovery), [§ Topology](sonos-notes.md#topology---getzonegroupstate-soap).
+**Discovery.** `oto-wire` runs its own multi-interface SSDP to collect responder IPs, then issues a direct `sonos_api` `GetZoneGroupState` SOAP call to any responding speaker to retrieve the full household topology. The snapshot is built from ZoneGroupTopology members; `<Satellite Invisible="1">` children are folded into their primary speaker and never surfaced as standalone players; `<VanishedDevices>` are ignored. The direct discovery/control path uses `sonos-api` (+ `quick-xml` for DIDL-Lite), pinned exactly in [`native/Cargo.toml`](../native/Cargo.toml) and aligned with the upstream reactive SDK crates. All resolve from crates.io: SDK 0.8 removed the dependencies that required the TLS fork. Upstream discovery now probes per interface with explicit egress and a receive deadline, but oto keeps its own for response validation and candidate limits. Protocol detail: [sonos-notes.md § SSDP discovery](sonos-notes.md#ssdp-discovery), [§ Topology](sonos-notes.md#topology---getzonegroupstate-soap).
 
 **Playback control.** `oto-wire` holds an interior-mutable id→addr / group→coordinator / speaker→coordinator cache (populated by `discover()`). Commands issue direct `sonos_api::SonosClient::execute_enhanced(ip, op)` SOAP calls. `quick-xml` is used for DIDL-Lite track-metadata parsing.
 
 ## Live events
 
-`oto-wire` runs a dedicated pump thread per active wire
-(`crates/wire/src/events.rs`). The pump wraps the upstream SDK's `StateManager` +
-`SonosEventManager` + `EventBroker` stack (`sonos-sdk-state` /
-`sonos-sdk-event-manager` / `sonos-sdk-stream` /
-`sonos-sdk-callback-server`, all pinned to one version). It creates the iterator before
-registering any `watch_property_with_subscription`: the SDK has no event replay,
-so subscribing later could lose initial NOTIFYs. It then converts each
-upstream typed property payload into an `oto_core::ChangeEvent` that it sends down an
-unbounded `std::sync::mpsc` channel. Dropping the wire performs two distinct
-shutdown steps. First, `EventPump::Drop` explicitly calls
-`SonosEventManager::shutdown()` to break the SDK worker's self-owned `Arc` cycle
-and let its reactive stack release asynchronously. It then sets an
-`Arc<AtomicBool>` stop flag and joins oto's pump thread within one polling
-interval. Both steps remain load-bearing: SDK manager clones share the
-event fanout, so dropping a clone neither closes the pump channel nor asks
-the SDK worker to stop. Mapping uses each event's observed value rather than
-re-reading the mutable SDK cache, preserving queued intermediate transitions.
+`oto-wire` runs a dedicated pump thread per active wire (`crates/wire/src/events.rs`). It owns an SDK `StateManager` (`sonos-sdk-state`, which brings in the event engine) and one `WatchGuard` per watched property; `sonos-sdk-discovery` is a direct dependency only for the `Device` record the manager takes. Startup adds the discovered devices, installs their topology, creates the change iterator, starts events, and only then acquires watches: the SDK has no event replay, so subscribing later could lose initial NOTIFYs. The pump converts each typed payload into an `oto_core::ChangeEvent` and sends it down an unbounded `std::sync::mpsc` channel. Mapping uses each event's observed value rather than re-reading the mutable SDK cache, preserving queued intermediate transitions.
+
+A guard holds its subscription open, so all guards live as long as the pump. Dropping the wire sets an `Arc<AtomicBool>` stop flag and joins the pump thread within one polling interval; the thread drops the guards and the manager as it returns. The SDK then unsubscribes and stops its own threads in the background, for up to about two seconds. The pump cannot wait for its iterator to close, because the manager it owns keeps that channel open.
+
+If the SDK's event worker is already gone when watches are acquired, subscribing fails and the new wire is not installed. A speaker that never answers SUBSCRIBE does not surface as an error: the SDK retries it and falls back to polling.
 
 ```mermaid
 sequenceDiagram
     participant K as Sonos speaker
-    participant SDK as SDK reactive layer<br/>(state + event-manager + stream)
+    participant SDK as SDK reactive layer<br/>(state + events)
     participant WP as oto-wire pump thread
     participant AP as oto-app FRB consumer<br/>(consumer.rs)
     participant SM as StateManager cache
@@ -303,7 +291,7 @@ The Flutter shell is responsive over the same providers (no backend change). Lay
 
 ## Known constraints
 
-- **Event initialization and teardown ordering.** Attach the SDK event manager, initialize topology, attach the iterator before watches, and explicitly shut down the SDK worker before joining oto's pump. See [live events](#live-events) and [Sonos event notes](sonos-notes.md#event-model).
+- **Event initialization and teardown ordering.** Initialize topology and attach the iterator before acquiring watches, and hold every watch guard for the life of the pump. See [live events](#live-events) and [Sonos event notes](sonos-notes.md#event-model).
 - **Android multicast.** `MulticastLockHandler` holds a Wi-Fi multicast lock around discovery through the `me.oszkar.oto/multicast_lock` MethodChannel. Acquisition is best-effort. Historical debug success without the lock does not establish release reliability; GENA itself uses unicast TCP.
 - **Discovery bounds and trust.** SSDP requires an HTTP/1.1 status `200`, the exact ZonePlayer `ST`, and an HTTP `LOCATION` with a literal IPv4 host matching the datagram sender. Duplicate required headers, incomplete headers, malformed authorities, and datagrams larger than 2048 bytes are rejected. It retains the first 32 distinct validated hosts in arrival order; excess hosts are ignored. Ready sockets receive turns of at most 32 datagrams, with deadline checks inside each turn and retained readiness until drained. Explicit multicast egress and send-all multi-interface probing remain in place.
 - **Topology attempt budget.** Full discovery, seeded discovery, and cached topology refresh each attempt at most 8 distinct hosts, sequentially, stopping at the first successful topology read or before starting another call after 30 seconds. Limits apply to candidate hosts, not speakers returned in topology. Failed wire replacement preserves the installed wire. These are receive and request-count bounds, not a strict end-to-end discovery deadline: socket setup, in-flight SOAP, model enrichment, and subscription setup can extend total time.

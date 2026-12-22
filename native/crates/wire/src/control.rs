@@ -39,31 +39,22 @@ pub(crate) fn fetch_zone_group_state(
 
 /// Map a `sonos_api::ApiError` to a `WireError`.
 ///
-/// `NetworkError` messages are sniffed for `"status code"` to distinguish a
-/// device-reached-but-rejected scenario (→ `Backend`) from a pure connectivity
-/// failure (→ `Network`).
+/// `Network` marks a speaker unreachable in the UI, so it is reserved for
+/// failures to get a usable answer at all. A device that refuses a command
+/// answers with a SOAP fault, which is `Backend`.
 ///
-/// # Status-sniff caveat
-///
-/// The `"status code"` substring is the **only** discriminator between a
-/// rejected command and a network failure. This depends on `sonos-api`'s
-/// error-message format remaining stable.
-/// TODO(v0.7): replace string-sniff with structured error if sonos-api gains one (=0.5.2 has none; v0.7 cleanup bucket)
+/// The SDK reports an HTTP error WITHOUT a SOAP fault (for example a 503 from
+/// a speaker that is still starting) as `NetworkError`, so that maps to
+/// `Network` too.
 pub(crate) fn map_sdk_err(e: ApiError) -> WireError {
     match e {
-        ApiError::NetworkError(msg) => {
-            if msg.contains("status code") {
-                // TODO(v0.7): replace string-sniff with structured error if sonos-api gains one (=0.5.2 has none; v0.7 cleanup bucket)
-                WireError::Backend(msg)
-            } else {
-                WireError::Network(msg)
-            }
-        }
+        ApiError::NetworkError(msg) | ApiError::SubscriptionError(msg) => WireError::Network(msg),
         ApiError::SoapFault(code) => WireError::Backend(format!("SOAP fault {code}")),
-        ApiError::ParseError(msg) => WireError::Backend(msg),
-        ApiError::InvalidParameter(msg) => WireError::Backend(msg),
-        ApiError::DeviceError(msg) => WireError::Backend(msg),
-        ApiError::SubscriptionError(msg) => WireError::Network(msg),
+        ApiError::HttpStatus(status) => WireError::Backend(format!("HTTP status {status}")),
+        ApiError::ParseError(msg) | ApiError::InvalidParameter(msg) => WireError::Backend(msg),
+        // `ApiError` is non-exhaustive. An unknown error is no evidence that
+        // the speaker is unreachable.
+        other => WireError::Backend(other.to_string()),
     }
 }
 
@@ -523,18 +514,19 @@ mod tests {
     // -----------------------------------------------------------------------
 
     #[test]
-    fn network_error_with_status_code_maps_to_backend() {
-        let e = ApiError::NetworkError(
-            "http://10.83.0.103:1400/MediaRenderer/AVTransport/Control: status code 500"
-                .to_string(),
-        );
-        assert!(matches!(map_sdk_err(e), WireError::Backend(_)));
+    fn network_error_maps_to_network() {
+        for msg in ["connection refused", "HTTP 503: starting"] {
+            let e = ApiError::NetworkError(msg.to_string());
+            assert!(matches!(map_sdk_err(e), WireError::Network(_)), "{msg}");
+        }
     }
 
     #[test]
-    fn network_error_without_status_code_maps_to_network() {
-        let e = ApiError::NetworkError("connection refused".to_string());
-        assert!(matches!(map_sdk_err(e), WireError::Network(_)));
+    fn http_status_maps_to_backend() {
+        match map_sdk_err(ApiError::HttpStatus(412)) {
+            WireError::Backend(msg) => assert!(msg.contains("412")),
+            other => panic!("expected Backend, got {other:?}"),
+        }
     }
 
     #[test]
@@ -555,12 +547,6 @@ mod tests {
     #[test]
     fn invalid_parameter_maps_to_backend() {
         let e = ApiError::InvalidParameter("out of range".to_string());
-        assert!(matches!(map_sdk_err(e), WireError::Backend(_)));
-    }
-
-    #[test]
-    fn device_error_maps_to_backend() {
-        let e = ApiError::DeviceError("not coordinator".to_string());
         assert!(matches!(map_sdk_err(e), WireError::Backend(_)));
     }
 

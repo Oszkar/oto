@@ -87,10 +87,8 @@ pub struct SonosWire {
 struct EventsState {
     /// Owns the pump thread + the stop flag. Dropped when the wire is
     /// dropped (or on `discover_with` replacement); `EventPump::Drop`
-    /// first asks the SDK event manager to shut down, then signals the
-    /// pump to exit at the next poll boundary (~250 ms) and joins it.
-    /// Explicit SDK shutdown is required because its worker retains its
-    /// own `Arc`; releasing the pump's `StateManager` alone is insufficient.
+    /// signals the pump to exit at the next poll boundary (~250 ms) and
+    /// joins it. The thread drops the SDK stack as it returns.
     _pump: EventPump,
     /// One-shot: taken on first `take_event_stream`, then `None`.
     rx: Option<Receiver<ChangeEvent>>,
@@ -571,20 +569,10 @@ impl Wire for SonosWire {
         // Wire up the sonos-sdk-state pump thread (v0.4). One
         // shot per wire - repeated calls error with `AlreadySubscribed`.
         //
-        // Per-speaker subscription failures do NOT currently surface
-        // in-band. The SDK at `=0.8.0` still swallows
-        // `watch_property_with_subscription` failures internally
-        // (state.rs - tracing::warn + Ok(option)) and
-        // `is_service_subscribed` only reports queue state, not
-        // device reachability. A silent subscription failure
-        // manifests as the speaker's events simply never arriving
-        // (the UI keeps showing the last-known value).
-        //
-        // Detecting this honestly requires either an SDK feature we
-        // don't have at this pin or a wire-side timeout-driven probe
-        // (e.g. expected-seed-NOTIFY watchdog). Tracked as v0.5
-        // follow-up; see `events::register_watches` for the full SDK
-        // source citations.
+        // An error here means the SDK's event worker is gone. A single
+        // speaker that never answers SUBSCRIBE does not surface: the SDK
+        // retries and polls it, and its health comes from command results.
+        // See `events::acquire_watches`.
         let mut guard = self.events_state.lock().unwrap_or_else(|p| p.into_inner());
         if guard.is_some() {
             return Err(WireError::AlreadySubscribed);

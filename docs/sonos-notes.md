@@ -9,16 +9,16 @@ Audience: anyone touching `oto-wire`. If you're touching the GENA event path, th
 ## Dependency pin
 
 - `sonos-api` is pinned exactly in [`native/Cargo.toml`](../native/Cargo.toml), aligned with the reactive SDK crates. Re-check SOAP, discovery, events, and hardware acceptance when upgrading.
-- All Sonos crates now resolve from crates.io. Upstream 0.8 removed the reqwest/native-TLS dependencies that required our fork; [`LOCAL_PATCHES.md`](../LOCAL_PATCHES.md) #2 records its retirement. SDK discovery uses ureq 3.6.0, shared with oto's model fetches; upstream SOAP still uses ureq 2.x.
+- All Sonos crates now resolve from crates.io. Upstream 0.8 removed the reqwest/native-TLS dependencies that required our fork; [`LOCAL_PATCHES.md`](../LOCAL_PATCHES.md) #2 records its retirement. The SDK and oto's model fetches share ureq 3.x.
 - `quick-xml = "=0.31.0"` (workspace). Used for DIDL-Lite parsing in `oto-wire/src/control.rs::parse_track_didl` and model-name extraction in `device_description.rs`. Already in the locked graph via `sonos-api` - unify, don't bump.
-- The `sonos-sdk` umbrella and its `test-support` tree are **not** in oto-wire's dependency graph (dropped at v0.3). v0.4 live events add the upstream reactive state/event crates from the same SDK family; `sonos-api` remains the only Sonos crate used for direct SOAP commands and discovery.
+- The `sonos-sdk` umbrella and its `test-support` tree are **not** in oto-wire's dependency graph (dropped at v0.3). Live events use `sonos-sdk-state` from the same SDK family, with `sonos-sdk-discovery` only for its `Device` type; `sonos-api` remains the only Sonos crate used for direct SOAP commands and discovery.
 - Raw `callback-server` + own change-detection was prototyped but not chosen; oto uses the upstream reactive stack - see [Event model](#event-model).
 
 ## SSDP discovery
 
 oto-wire runs its own IPv4 multi-interface SSDP in `native/crates/wire/src/ssdp.rs`. Each socket binds to an interface and explicitly sets `IP_MULTICAST_IF`; `mio::Poll` shares one absolute receive deadline across them. Binding a unicast address alone does not select multicast egress.
 
-Upstream added concurrent per-interface probing after the SDK 0.5.2 bug, but the pinned SDK still lacks explicit multicast egress and an absolute receive deadline. Keep oto's implementation until both safeguards and multi-NIC hardware validation are available upstream.
+Upstream now probes every interface with explicit multicast egress and a receive deadline. oto keeps its own implementation because it also requires status `200` and the expected `ST`, checks that `LOCATION` matches the responder, and caps candidate hosts and topology requests.
 
 Mechanics:
 
@@ -134,27 +134,19 @@ Paused and transitioning states were also observed during subsequent live-event 
 
 ## Error mapping - `ApiError` → `WireError`
 
-**Historical hardware finding, still reflected in the adapter:** device-side HTTP 500 faults arrived as `NetworkError` rather than `ApiError::SoapFault(u16)`, for example:
+`Network` makes the UI show a speaker as unreachable, so it is reserved for failures to get a usable answer. A device that refuses a command answers with a SOAP fault carrying a UPnP error code, for example `701` for a transition that is not available.
 
-```text
-NetworkError("http://10.83.0.103:1400/MediaRenderer/AVTransport/Control: status code 500")
-```
+| `ApiError` | `WireError` |
+|---|---|
+| `NetworkError(msg)` | `Network(msg)` - connect failure, timeout, or an HTTP error without a SOAP fault |
+| `SubscriptionError(msg)` | `Network(msg)` |
+| `SoapFault(code)` | `Backend` - device reached but rejected |
+| `HttpStatus(status)` | `Backend` - only event requests return it |
+| `ParseError`, `InvalidParameter`, unknown variants | `Backend` |
 
-This means we cannot cleanly distinguish "device reached, rejected command" from "device unreachable" - both arrive as `NetworkError`. The discriminator is a substring check on the message:
+The SDK reports an HTTP error without a SOAP fault, such as a `503` from a speaker that is still starting, as `NetworkError`. oto therefore shows that speaker as unreachable until a later command succeeds. SDK 0.11.2 and earlier reported every HTTP 500 as `NetworkError`, which oto separated by matching the message text; SDK 0.15.2 removed the need.
 
-| `ApiError` | Condition | `WireError` |
-|---|---|---|
-| `NetworkError(msg)` | msg contains `"status code"` | `Backend(msg)` - device reached but rejected |
-| `NetworkError(msg)` | no `"status code"` | `Network(msg)` - connect/timeout failure |
-| `SoapFault(code)` | defined but not observed | `Backend(format!("SOAP fault {code}"))` |
-| `ParseError(msg)` | - | `Backend(msg)` |
-| `InvalidParameter(msg)` | - | `Backend(msg)` |
-| `DeviceError(msg)` | - | `Backend(msg)` |
-| `SubscriptionError(msg)` | - | `Network(msg)` |
-
-**Fragile.** Depends on `sonos-api`'s error message format remaining stable. The
-call site carries a `TODO(v0.7): replace the "status code" string-sniff with
-structured error if sonos-api gains one`. Don't paper over it silently.
+**Unreachable-host memo.** After a connect times out or finds a speaker unreachable, the SDK fails every request to that address for 30 seconds without trying it. The memo is process-wide and has no reset, so a network scan can still fail just after Wi-Fi returns. A refused connection does not trigger it. [A reset or shorter window is requested upstream](https://github.com/Oszkar/oto/issues/195).
 
 ## DIDL-Lite track metadata
 
@@ -215,18 +207,18 @@ Top-level response fields carry sentinels that must map to `None`, not values:
 
 ## Event model
 
-oto uses the aligned SDK reactive stack (`StateManager`, `SonosEventManager`, and the stream/callback layers). It owns GENA subscriptions, renewal, and internal polling. oto maps typed event payloads into domain events; it does not add a second general property-polling loop. Track progress has a separate bounded SOAP read path described in [Architecture](ARCHITECTURE.md#state-ownership).
+oto uses the SDK's reactive layer (`StateManager` and its event engine). It owns GENA subscriptions, renewal, and internal polling. oto maps typed event payloads into domain events; it does not add a second general property-polling loop. Track progress has a separate bounded SOAP read path described in [Architecture](ARCHITECTURE.md#state-ownership).
 
 ### Initialization and event delivery
 
 The ordering in `native/crates/wire/src/events.rs` is required:
 
-1. Attach a `SonosEventManager` through `StateManager::builder()`.
-2. Add discovered devices and call `manager.initialize(topology)`.
-3. Create `manager.iter()` before registering watches. The SDK has no event replay; attaching later can lose initial NOTIFYs.
-4. Register `watch_property_with_subscription` for the supported properties.
+1. Create `StateManager::new()` and call `add_devices`. Only that call fills the map from a speaker's IP address to its ID, which every incoming event needs.
+2. Call `manager.initialize(topology)`, so the SDK knows the coordinators before any event arrives.
+3. Create `manager.iter()` before acquiring watches. The SDK has no event replay; attaching later can lose initial NOTIFYs.
+4. Call `manager.start_events()`, then `event_manager().acquire_watch(...)` for each supported property, and keep every returned `WatchGuard`. Dropping a guard ends its watch at once.
 
-A bare `StateManager::new()` plus watch intent does not establish subscriptions. Missing topology initialization breaks AVTransport coordinator routing even when per-speaker volume events work. Use `build_sdk_topology` and the production spawn path as the implementation reference.
+`register_watch` alone filters events but does not subscribe. `acquire_watch` queues the SUBSCRIBE and fails only when the SDK's event worker is gone, so success does not show that the speaker answered. Use `SdkStack::start` as the implementation reference.
 
 Volume/mute and `GroupMembership` are watched per speaker. Playback, track, and group volume/mute are watched for coordinators. Mapping reads `ChangeEvent.change` directly, preserving the value observed when each event was queued rather than reading a cache that may already have advanced.
 
@@ -238,19 +230,19 @@ Historical hardware runs found delayed or missing seed notifications on repeated
 
 ### SDK polling and renewal
 
-The SDK supplements GENA with polling. Historical SDK 0.5.2 traces saw periodic position updates and renewals near 25 minutes for an 1800-second subscription. These timings are observations, not oto latency guarantees. oto does not expose the SDK position stream; Now Playing anchors its clock from `GetPositionInfo`.
+The SDK supplements GENA with polling. Historical SDK 0.5.2 traces saw periodic position updates and renewals near 25 minutes for an 1800-second subscription. These timings are observations, not oto latency guarantees. SDK 0.15.2 requests 300-second subscriptions and polls a subscription whose first NOTIFY has not arrived within 15 seconds, starting at a 5-second interval. oto does not expose the SDK position stream; Now Playing anchors its clock from `GetPositionInfo`.
 
 The callback listener uses the SDK's configured TCP port range (3400-3500 in the pinned default configuration). The speakers must be able to connect back to it.
 
-The SDK advertises one callback address for every speaker: the numerically lowest RFC 1918 address on the host, chosen without checking which interface shares the speaker's subnet. On an Android phone with mobile data enabled, a carrier-assigned `10.x` address can sort below the Wi-Fi address. Speakers then cannot deliver any NOTIFY, and oto only sees changes after the SDK's 30-second event timeout starts its polling fallback. This was reproduced with SDK 0.11.2 on 2026-12-22: oto advertised the mobile address, a bare listener on the phone's Wi-Fi address received events from both speakers, and oto received them too once mobile data was off. The selection code in SDK 0.15.2 is unchanged.
+The SDK advertises one callback address for every speaker: the numerically lowest RFC 1918 address on the host, chosen without checking which interface shares the speaker's subnet. On an Android phone with mobile data enabled, a carrier-assigned `10.x` address can sort below the Wi-Fi address. Speakers then cannot deliver any NOTIFY, and oto only sees changes through the SDK's delayed polling fallback. This was reproduced with SDK 0.11.2 on 2026-12-22: oto advertised the mobile address, a bare listener on the phone's Wi-Fi address received events from both speakers, and oto received them too once mobile data was off. The selection code in SDK 0.15.2 is unchanged.
 
 In the same session both speakers answered every UNSUBSCRIBE with `412`, from the SDK and from a standalone client. Event delivery was also irregular on Windows and to the standalone listener, ranging from about a second to more than 30 seconds. Whether undeliverable subscriptions left to expire cause those delays is not established.
 
 ### Shutdown
 
-SDK manager clones share an event fanout. A held manager keeps it alive, so channel closure cannot stop a pump that itself holds a manager.
+Dropping the `StateManager` and its last `WatchGuard` stops the SDK's threads; there is no shutdown call. The SDK sends the pending UNSUBSCRIBEs in the background and gives them two seconds.
 
-`EventPump::Drop` first calls `SonosEventManager::shutdown()` to release the SDK worker's self-owned reference cycle, then sets oto's stop flag and joins its pump after the next `recv_timeout` boundary. SDK cleanup can complete asynchronously. Both the stop/join and explicit SDK shutdown are necessary; the strong-reference regression test covers eventual release.
+The manager keeps the change channel open, so channel closure cannot stop a pump that itself holds the manager. `EventPump::Drop` sets oto's stop flag and joins the pump after the next `recv_timeout` boundary; the thread then drops the guards and manager. A regression test checks that the SDK's threads exit.
 
 ### Topology change events
 

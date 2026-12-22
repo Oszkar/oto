@@ -65,9 +65,7 @@ fn flush_prompt(lines: &[&str]) {
 fn init_sdk_tracing() {
     static INIT: Once = Once::new();
     INIT.call_once(|| {
-        let default_filter = "warn,sonos_event_manager=debug,sonos_state=debug,\
-                              sonos_stream=debug,sonos_callback_server=debug,\
-                              oto_wire=debug";
+        let default_filter = "warn,sonos_events=debug,sonos_state=debug,oto_wire=debug";
         let filter = tracing_subscriber::EnvFilter::try_from_default_env()
             .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new(default_filter));
         let _ = tracing_subscriber::fmt()
