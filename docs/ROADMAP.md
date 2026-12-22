@@ -61,7 +61,7 @@ Revisit only if real use shows that command-time health is insufficient. Possibl
 
 ### Live-update delivery
 
-On Android with mobile data enabled, the SDK can advertise a callback address the speakers cannot reach, leaving oto on delayed polling. The fix belongs upstream: select the callback address from the interface on the speaker's subnet. Moving to SDK 0.15.2 does not resolve it. Also investigate irregular event delivery and the temporary false playing state after an external regroup. Observations are in [Sonos notes](sonos-notes.md#sdk-polling-and-renewal).
+On Android with mobile data enabled, the SDK can advertise a callback address the speakers cannot reach, leaving oto on delayed polling. The fix belongs upstream: select the callback address from the interface on the speaker's subnet. Moving to SDK 0.15.2 does not resolve it. A narrow handoff race also remains: a stream requested for one wire can take the receiver of a wire installed moments later, whose own subscription then fails and shows the stopped notice until another scan. Fixing it requires the bridge subscription to name the generation it may consume. Also investigate irregular event delivery and the temporary false playing state after an external regroup. Observations are in [Sonos notes](sonos-notes.md#sdk-polling-and-renewal).
 
 ### Upstream SSDP safeguards
 

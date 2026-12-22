@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart'
     show MissingPluginException, PlatformException;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -81,6 +82,11 @@ class Discovery extends _$Discovery {
   bool _userRequested = false;
   Object? _publishToken;
 
+  /// The raw native scan. Overridable so tests can drive the real [build]
+  /// without FRB.
+  @visibleForTesting
+  Future<rust_api.Topology> scan() => rust_api.discover();
+
   @override
   Future<rust_api.Topology> build() async {
     final token = Object();
@@ -94,22 +100,27 @@ class Discovery extends _$Discovery {
         ? TopologySource.userScan
         : TopologySource.automatic;
     _userRequested = false;
+    final installs = ref.read(wireInstallSignalProvider.notifier);
+    void accept(rust_api.Topology topo) {
+      if (active && lifecycle.mounted && identical(_publishToken, token)) {
+        lastPublish = (topology: topo, source: source);
+      } else {
+        _reconcileSupersededInstall(topo, installs);
+      }
+    }
+
     if (Platform.isAndroid) {
       final acquired = await _tryLock(AndroidMulticastLock.acquire);
       try {
-        final topo = await rust_api.discover();
-        if (active && lifecycle.mounted && identical(_publishToken, token)) {
-          lastPublish = (topology: topo, source: source);
-        }
+        final topo = await scan();
+        accept(topo);
         return topo;
       } finally {
         if (acquired) await _tryLock(AndroidMulticastLock.release);
       }
     }
-    final topo = await rust_api.discover();
-    if (active && lifecycle.mounted && identical(_publishToken, token)) {
-      lastPublish = (topology: topo, source: source);
-    }
+    final topo = await scan();
+    accept(topo);
     return topo;
   }
 
@@ -153,6 +164,25 @@ class Discovery extends _$Discovery {
     _publishInstalledWire(topo);
   }
 
+  /// Account for a scan that succeeded after a newer build replaced it.
+  ///
+  /// Riverpod drops the superseded result, but Rust still installed its wire.
+  /// The event stream must re-key onto that wire or live updates stop silently.
+  /// If the newer scan has already settled, this topology is also the installed
+  /// one, so publish it, as automatic because the user's request is obsolete.
+  /// If the newer scan is still running, it publishes its own topology.
+  void _reconcileSupersededInstall(
+    rust_api.Topology topology,
+    WireInstallSignal installs,
+  ) {
+    if (ref.mounted && !state.isLoading) {
+      lastPublish = (topology: topology, source: TopologySource.automatic);
+      _publishInstalledWire(topology);
+    } else if (installs.ref.mounted) {
+      installs.bump();
+    }
+  }
+
   /// Publish a freshly re-pulled wire's [topology] AND re-key the event stream.
   ///
   /// The signal bump forces `wireGenerationProvider` (events.dart) to recompute
@@ -179,9 +209,9 @@ class Discovery extends _$Discovery {
 }
 
 /// A monotonic signal bumped on every wire install, whether or not that install
-/// transitions [discoveryProvider] - specifically a fast `refreshTopology()`
-/// after a no-op regroup, whose topology is equivalent to the one already
-/// published. `wireGenerationProvider` (events.dart) watches this to
+/// transitions [discoveryProvider] - a fast `refreshTopology()` after a no-op
+/// regroup, whose topology is equivalent to the one already published, or a
+/// superseded scan whose result Riverpod drops. `wireGenerationProvider` (events.dart) watches this to
 /// force a re-read of the Rust generation so the event stream re-subscribes
 /// against the new wire. Lives here because [Discovery] owns the wire lifecycle
 /// and is the sole bumper; `events.dart` only consumes it (keeps the dependency

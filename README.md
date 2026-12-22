@@ -25,7 +25,7 @@ oto is a side project, primarily built with agentic engineering methods. The nam
 - Discover Sonos rooms on your LAN, including hosts with multiple network interfaces.
 - Play, pause, skip tracks, and control room or group volume and mute.
 - Group and ungroup rooms, with live topology and playback updates. Unchanged topology notifications preserve subscriptions even when startup notifications arrive late.
-- If live updates stop, Home keeps cached rooms visible and offers a network scan. A new subscription stays marked as reconnecting until an event arrives; the app does not automatically rescan to recover the stream. The notice appears on Home, and speaker reachability can remain stale while events are unavailable.
+- If the live-update stream reports an error or closes, Home keeps cached rooms visible and offers a network scan. If events simply stop arriving while the stream stays open, no notice appears. A new subscription stays marked as reconnecting until an event arrives; the app does not automatically rescan to recover the stream. The notice appears on Home, and speaker reachability can remain stale while events are unavailable.
 - View Now Playing metadata and track progress.
 - Use phone, tablet, and desktop layouts with light/dark themes and local preferences.
 

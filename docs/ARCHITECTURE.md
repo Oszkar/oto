@@ -215,7 +215,8 @@ Home preserves cached rooms and shows a stopped/reconnecting notice with a
 then stream health, then speaker reachability. Speaker-health flags can be stale
 while delivery is stopped because their observations use the same stream.
 User scans share an in-flight guard across notifier rebuilds and reject stale
-completion writes. A tap during automatic discovery is suppressed, not queued;
+completion writes. A superseded scan that still installs a wire signals that
+install, so the event stream follows it even though its UI result is dropped. A tap during automatic discovery is suppressed, not queued;
 automatic discovery retry/coalescing remains a separate roadmap item. A quiet
 replacement may remain reconnecting indefinitely if seed notifications do not
 arrive. Native state retained across Dart hot restart can also produce a stopped

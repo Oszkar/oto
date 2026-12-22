@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oto/src/rust/api.dart' as rust_api;
 import 'package:oto/src/state/discovery.dart';
+import 'package:oto/src/state/events.dart';
 
 const _fakeTopology = rust_api.Topology(
   speakers: [
@@ -67,7 +68,111 @@ class _AsyncDiscovery extends Discovery {
   Future<rust_api.Topology> build() => next();
 }
 
+/// Drives the real `build()` with controlled native scans.
+class _ScanDiscovery extends Discovery {
+  _ScanDiscovery(this.next);
+  final Future<rust_api.Topology> Function() next;
+  @override
+  Future<rust_api.Topology> scan() => next();
+}
+
+const _laterTopology = rust_api.Topology(speakers: [], groups: []);
+
 void main() {
+  for (final userScan in [true, false]) {
+    group('superseded ${userScan ? 'user' : 'automatic'} scan', () {
+      late BigInt generation;
+      late Completer<rust_api.Topology> superseded;
+      late Completer<rust_api.Topology> replacement;
+      late ProviderContainer c;
+      late Future<void> pending;
+
+      setUp(() async {
+        generation = BigInt.one;
+        superseded = Completer();
+        replacement = Completer();
+        var calls = 0;
+        c = ProviderContainer(
+          overrides: [
+            wireGenerationReaderProvider.overrideWithValue(() => generation),
+            discoveryProvider.overrideWith(
+              () => _ScanDiscovery(
+                () => switch (++calls) {
+                  1 => Future.value(_fakeTopology),
+                  2 => superseded.future,
+                  _ => replacement.future,
+                },
+              ),
+            ),
+          ],
+        );
+        addTearDown(c.dispose);
+        c.listen(discoveryProvider, (_, _) {});
+        c.listen(wireGenerationProvider, (_, _) {});
+        await pumpEventQueue();
+        if (userScan) {
+          pending = c.read(discoveryProvider.notifier).rediscover();
+        } else {
+          pending = Future.value();
+          c.invalidate(discoveryProvider);
+        }
+        await pumpEventQueue();
+        c.invalidate(discoveryProvider);
+        await pumpEventQueue();
+        expect(calls, 3);
+      });
+
+      test('publishes its wire when it installs last', () async {
+        generation = BigInt.two;
+        replacement.complete(_fakeTopology);
+        await pumpEventQueue();
+        expect(c.read(wireGenerationProvider), BigInt.two);
+
+        generation = BigInt.from(3);
+        superseded.complete(_laterTopology);
+        await pending;
+        await pumpEventQueue();
+        expect(c.read(wireGenerationProvider), BigInt.from(3));
+        expect(c.read(discoveryProvider).value, same(_laterTopology));
+        final published = c.read(discoveryProvider.notifier).lastPublish!;
+        expect(published.topology, same(_laterTopology));
+        expect(published.source, TopologySource.automatic);
+      });
+
+      test('signals its wire while the replacement is pending', () async {
+        generation = BigInt.two;
+        superseded.complete(_laterTopology);
+        await pending;
+        await pumpEventQueue();
+        expect(c.read(wireGenerationProvider), BigInt.two);
+        expect(c.read(discoveryProvider).isLoading, isTrue);
+
+        generation = BigInt.from(3);
+        replacement.complete(_fakeTopology);
+        await pumpEventQueue();
+        expect(c.read(wireGenerationProvider), BigInt.from(3));
+        expect(c.read(discoveryProvider).value, same(_fakeTopology));
+      });
+
+      test('ignores a late failure', () async {
+        replacement.complete(_fakeTopology);
+        await pumpEventQueue();
+        superseded.completeError(Exception('obsolete'));
+        await pending;
+        await pumpEventQueue();
+        expect(c.read(discoveryProvider).value, same(_fakeTopology));
+      });
+
+      test('completing after the container is disposed is safe', () async {
+        c.dispose();
+        superseded.complete(_laterTopology);
+        replacement.complete(_fakeTopology);
+        await pending;
+        await pumpEventQueue();
+      });
+    });
+  }
+
   test(
     'user scans are guarded through invalidation; stale result is ignored',
     () async {
