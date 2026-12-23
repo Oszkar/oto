@@ -162,7 +162,7 @@ The trait groups discovery/topology, playback, per-speaker and group controls, p
 
 A guard holds its subscription open, so all guards live as long as the pump. Dropping the wire sets an `Arc<AtomicBool>` stop flag and joins the pump thread within one polling interval; the thread drops the guards and the manager as it returns. The SDK then unsubscribes and stops its own threads in the background, for up to about two seconds. The pump cannot wait for its iterator to close, because the manager it owns keeps that channel open.
 
-If the SDK's event worker is already gone when watches are acquired, subscribing fails and the new wire is not installed. A speaker that never answers SUBSCRIBE does not surface as an error: the SDK retries it and falls back to polling.
+The SDK starts its event worker on a separate thread and only logs a startup failure, such as no free callback port. It reports the loss only to the next request for a new subscription, so the pump holds one subscription back for a second. If that request fails, the pump closes the event stream and Home shows that live updates have stopped. If the worker is already gone when the first watches are acquired, subscribing fails and the new wire is not installed. A worker that dies later is not detected. A speaker that never answers SUBSCRIBE does not surface as an error: the SDK retries it and falls back to polling.
 
 ```mermaid
 sequenceDiagram

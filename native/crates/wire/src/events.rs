@@ -37,6 +37,11 @@ use oto_core::{ChangeEvent, GroupId, SpeakerId, WireError};
 /// rarely fires on a busy LAN.
 const POLL_INTERVAL: Duration = Duration::from_millis(250);
 
+/// How long the pump waits before it makes its last subscription, which is
+/// how it learns whether the SDK's event worker survived startup. See
+/// [`SdkStack::finish_watching`]. A failing worker exits within milliseconds.
+const STARTUP_CHECK_DELAY: Duration = Duration::from_secs(1);
+
 /// How long `TopologyFilter` stays `dirty` (dropping group-addressed events)
 /// with no self-heal. Normally a real regroup's `dirty` window is brief: the
 /// Dart `TopologyController` debounces and re-pulls, which spawns a fresh
@@ -106,7 +111,9 @@ impl EventPump {
     /// the `Receiver` to be handed out via `take_event_stream`.
     ///
     /// `NoSpeakersDiscovered` if `inputs.speaker_ips` is empty.
-    /// `Backend` if the SDK rejects a device or its event worker is gone.
+    /// `Backend` if the SDK rejects a device or its event worker is already
+    /// gone. If the worker turns out to have failed during startup, the pump
+    /// closes the returned stream instead.
     pub(crate) fn spawn(inputs: PumpInputs) -> Result<(Self, Receiver<ChangeEvent>), WireError> {
         if inputs.speaker_ips.is_empty() {
             return Err(WireError::NoSpeakersDiscovered);
@@ -173,10 +180,12 @@ impl Drop for EventPump {
 struct SdkStack {
     iter: sonos_state::ChangeIterator,
     /// Dropping a guard ends its watch, so these must live as long as the pump.
-    _watches: Vec<sonos_state::WatchGuard>,
+    watches: Vec<sonos_state::WatchGuard>,
+    /// Watches held back for [`Self::finish_watching`].
+    held_back: Vec<Watch>,
     /// Owns the SDK's event worker and callback server. They stop once this
     /// and every guard are gone.
-    _manager: sonos_state::StateManager,
+    manager: sonos_state::StateManager,
 }
 
 impl SdkStack {
@@ -217,13 +226,31 @@ impl SdkStack {
         let iter = manager.iter();
 
         manager.start_events();
-        let watches = acquire_watches(&manager, inputs)?;
+        let (first, held_back) = split_last_subscription(wanted_watches(inputs));
+        let watches = acquire_watches(&manager, &first)?;
 
         Ok(Self {
             iter,
-            _watches: watches,
-            _manager: manager,
+            watches,
+            held_back,
+            manager,
         })
+    }
+
+    /// Acquire the held-back watches, which fails if the SDK's event worker
+    /// did not survive startup.
+    ///
+    /// The worker builds its runtime and binds its callback port on its own
+    /// thread. If that fails, it logs and exits without telling anyone: watches
+    /// queued before then succeed, and the change iterator stays open. The SDK
+    /// reports the loss only to the next request for a new subscription, so one
+    /// is kept back for that purpose. Nothing is lost by the wait, because a
+    /// speaker sends its full current state when a subscription starts.
+    fn finish_watching(&mut self) -> Result<(), WireError> {
+        let guards = acquire_watches(&self.manager, &self.held_back)?;
+        self.held_back.clear();
+        self.watches.extend(guards);
+        Ok(())
     }
 }
 
@@ -297,55 +324,45 @@ fn build_sdk_topology(inputs: &PumpInputs) -> sonos_state::Topology {
     Topology::new(speakers, groups)
 }
 
-/// Acquire every per-(speaker × property) watch. Watches on one speaker's
-/// service share a single UPnP subscription.
-///
-/// **What an error means.** `acquire_watch` fails only when the SDK's event
-/// worker is gone, for example because no callback port could be bound; then
-/// no event can ever arrive, so the whole pump fails. It does NOT report a
-/// speaker that rejects or never answers SUBSCRIBE: the call only queues the
-/// request. The SDK retries those and falls back to polling, and oto's
-/// per-speaker health comes from command results instead.
-fn acquire_watches(
-    manager: &sonos_state::StateManager,
-    inputs: &PumpInputs,
-) -> Result<Vec<sonos_state::WatchGuard>, WireError> {
+/// One property to watch on one speaker.
+struct Watch {
+    speaker: SpeakerId,
+    ip: IpAddr,
+    key: &'static str,
+    service: sonos_api::Service,
+}
+
+/// Every (speaker × property) watch the pump needs. Watches on one speaker's
+/// service are adjacent and share a single UPnP subscription.
+fn wanted_watches(inputs: &PumpInputs) -> Vec<Watch> {
     use sonos_state::{
         CurrentTrack, GroupMembership, GroupMute, GroupVolume, Mute, PlaybackState, SonosProperty,
         Volume,
     };
 
-    fn watch<P: SonosProperty>(
-        manager: &sonos_state::StateManager,
-        speaker: &SpeakerId,
-        ip: IpAddr,
-    ) -> Result<sonos_state::WatchGuard, WireError> {
-        manager
-            .event_manager()
-            .ok_or_else(|| WireError::Backend("SDK events were not started".to_string()))?
-            .acquire_watch(
-                &sonos_state::SpeakerId::new(speaker.as_str()),
-                P::KEY,
-                ip,
-                P::SERVICE,
-            )
-            .map_err(|e| WireError::Backend(format!("watching {} failed: {e}", P::KEY)))
+    fn watch<P: SonosProperty>(speaker: &SpeakerId, ip: IpAddr) -> Watch {
+        Watch {
+            speaker: speaker.clone(),
+            ip,
+            key: P::KEY,
+            service: P::SERVICE,
+        }
     }
 
-    let mut guards = Vec::new();
+    let mut wanted = Vec::new();
     for (sid, &ip) in &inputs.speaker_ips {
         // RenderingControl: per speaker.
-        guards.push(watch::<Volume>(manager, sid, ip)?);
-        guards.push(watch::<Mute>(manager, sid, ip)?);
+        wanted.push(watch::<Volume>(sid, ip));
+        wanted.push(watch::<Mute>(sid, ip));
 
         // AVTransport and GroupRenderingControl values belong to the group's
         // coordinator, so watch them only there. A regroup replaces the whole
         // pump, so these need not follow a moving coordinator.
         if inputs.coord_to_group.contains_key(sid) {
-            guards.push(watch::<PlaybackState>(manager, sid, ip)?);
-            guards.push(watch::<CurrentTrack>(manager, sid, ip)?);
-            guards.push(watch::<GroupVolume>(manager, sid, ip)?);
-            guards.push(watch::<GroupMute>(manager, sid, ip)?);
+            wanted.push(watch::<PlaybackState>(sid, ip));
+            wanted.push(watch::<CurrentTrack>(sid, ip));
+            wanted.push(watch::<GroupVolume>(sid, ip));
+            wanted.push(watch::<GroupMute>(sid, ip));
         }
 
         // ZoneGroupTopology / GroupMembership is `Scope::Speaker`
@@ -354,7 +371,7 @@ fn acquire_watches(
         // `group_membership` on each affected speaker; the downstream
         // Dart `TopologyController` debounces + re-pulls once.
         if inputs.watch_topology {
-            guards.push(watch::<GroupMembership>(manager, sid, ip)?);
+            wanted.push(watch::<GroupMembership>(sid, ip));
         }
     }
 
@@ -362,36 +379,85 @@ fn acquire_watches(
     // position is polling-derived ~2 s cadence; the UI
     // derives position locally from the last transport event +
     // wall-clock. See spike findings #7 / sonos-notes § Event model.
-    Ok(guards)
+    wanted
+}
+
+/// Split off every watch on the last subscription. They must all be held back
+/// together: only the first watch on a subscription sends a request.
+fn split_last_subscription(wanted: Vec<Watch>) -> (Vec<Watch>, Vec<Watch>) {
+    let Some((ip, service)) = wanted.last().map(|w| (w.ip, w.service)) else {
+        return (wanted, Vec::new());
+    };
+    wanted
+        .into_iter()
+        .partition(|w| (w.ip, w.service) != (ip, service))
+}
+
+/// Acquire `wanted`, returning the guards that hold the watches.
+///
+/// **What an error means.** `acquire_watch` fails only when the SDK's event
+/// worker is gone; then no event can ever arrive, so the whole pump fails. It
+/// does NOT report a speaker that rejects or never answers SUBSCRIBE: the call
+/// only queues the request. The SDK retries those and falls back to polling,
+/// and oto's per-speaker health comes from command results instead.
+fn acquire_watches(
+    manager: &sonos_state::StateManager,
+    wanted: &[Watch],
+) -> Result<Vec<sonos_state::WatchGuard>, WireError> {
+    let events = manager
+        .event_manager()
+        .ok_or_else(|| WireError::Backend("SDK events were not started".to_string()))?;
+    wanted
+        .iter()
+        .map(|w| {
+            events
+                .acquire_watch(
+                    &sonos_state::SpeakerId::new(w.speaker.as_str()),
+                    w.key,
+                    w.ip,
+                    w.service,
+                )
+                .map_err(|e| WireError::Backend(format!("watching {} failed: {e}", w.key)))
+        })
+        .collect()
 }
 
 /// Map upstream `ChangeEvent`s to `oto_core::ChangeEvent`s and push to
 /// the channel. Runs on the pump thread.
 ///
-/// Exits when **either**:
-///   - `EventPump::Drop` sets `stop` (worst-case `POLL_INTERVAL` later), or
-///   - the downstream consumer drops `rx`, so our `tx.send` returns Err.
+/// Exits when **any** of these happens:
+///   - `EventPump::Drop` sets `stop` (worst-case `POLL_INTERVAL` later);
+///   - the downstream consumer drops `rx`, so our `tx.send` returns Err;
+///   - the SDK's event worker did not survive startup. Returning drops `tx`,
+///     which closes the stream so the UI can say that live updates stopped.
 ///
 /// We deliberately do NOT rely on `iter.recv()` returning `None` to
 /// drive shutdown - this thread's stack keeps the SDK event fanout
 /// alive. Blocking-recv would self-deadlock waiting for that fanout to
 /// close.
 fn pump_loop(
-    stack: SdkStack,
+    mut stack: SdkStack,
     coord_to_group: HashMap<SpeakerId, GroupId>,
     speaker_to_coord: HashMap<SpeakerId, SpeakerId>,
     tx: Sender<ChangeEvent>,
     stop: Arc<AtomicBool>,
 ) {
     let mut topology = TopologyFilter::new();
+    let started = Instant::now();
     while !stop.load(Ordering::Acquire) {
+        if !stack.held_back.is_empty()
+            && started.elapsed() >= STARTUP_CHECK_DELAY
+            && let Err(e) = stack.finish_watching()
+        {
+            tracing::error!("live events stopped, the SDK could not start: {e}");
+            return;
+        }
         let Some(upstream) = stack.iter.recv_timeout(POLL_INTERVAL) else {
             // Timeout fired - no event this poll cycle. The
             // "disconnect" case (channel closed → recv_timeout returns
             // None) is structurally unreachable from inside this loop:
             // `stack` owns the manager, which keeps the fanout open.
-            // The only way out of the loop is `stop` flipping in
-            // `EventPump::Drop`. Continue and re-check the flag.
+            // Continue and re-check the exit conditions above.
             continue;
         };
         let speaker = SpeakerId::new(upstream.speaker_id.as_str());
@@ -709,8 +775,9 @@ mod tests {
         manager.set_property(&sdk_speaker, sonos_state::Volume::new(23));
         let stack = SdkStack {
             iter,
-            _watches: Vec::new(),
-            _manager: manager,
+            watches: Vec::new(),
+            held_back: Vec::new(),
+            manager,
         };
         let (tx, rx) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
@@ -1209,7 +1276,7 @@ mod tests {
     fn drop_stops_the_sdk_event_stack() {
         let inputs = fake_inputs_one_speaker();
         let stack = SdkStack::start(&inputs).expect("stack starts");
-        let witness = stack._manager.iter();
+        let witness = stack.manager.iter();
         let (pump, _rx) = EventPump::run(stack, inputs).expect("pump runs");
 
         drop(pump);
@@ -1230,7 +1297,8 @@ mod tests {
     fn started_stack_holds_every_watch() {
         let mut inputs = fake_inputs_one_speaker();
         inputs.watch_topology = true;
-        let stack = SdkStack::start(&inputs).expect("stack starts");
+        let mut stack = SdkStack::start(&inputs).expect("stack starts");
+        stack.finish_watching().expect("event worker is running");
         let speaker = inputs.speaker_ips.keys().next().unwrap();
         let speaker = sonos_state::SpeakerId::new(speaker.as_str());
         for key in [
@@ -1243,10 +1311,35 @@ mod tests {
             "group_membership",
         ] {
             assert!(
-                stack._manager.is_watched(&speaker, key),
+                stack.manager.is_watched(&speaker, key),
                 "{key} must stay watched"
             );
         }
+    }
+
+    /// The SDK's event worker binds its callback port on its own thread, after
+    /// startup has already queued watches. If no port is free it only logs and
+    /// exits, so the pump must notice and close the event stream: a stream left
+    /// open with no worker looks connected but never delivers anything.
+    ///
+    /// Takes every callback port, so nextest runs it apart from the other
+    /// tests that start the real SDK (`.config/nextest.toml`).
+    #[test]
+    fn stream_closes_when_no_callback_port_is_free() {
+        let _taken: Vec<_> = (3400..=3500)
+            .filter_map(|port| std::net::TcpListener::bind(("0.0.0.0", port)).ok())
+            .collect();
+        let Ok((_pump, rx)) = EventPump::spawn(fake_inputs_one_speaker()) else {
+            // The worker died before the first watch; startup reported it.
+            return;
+        };
+        assert!(
+            matches!(
+                rx.recv_timeout(std::time::Duration::from_secs(10)),
+                Err(mpsc::RecvTimeoutError::Disconnected)
+            ),
+            "the event stream must close when the SDK cannot start"
+        );
     }
 
     fn fake_inputs_one_speaker() -> PumpInputs {
