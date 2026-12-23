@@ -35,7 +35,7 @@ Make the existing features dependable, keeping the current core types, `Wire` tr
 ### v0.7 acceptance
 
 - `just check`, `just test`, Windows FRB integration, and both platform builds pass for the release commit.
-- On real speakers, Windows and Android cover discovery, active playback, rapid volume and mute commands, external regrouping, network loss and recovery, resume after sleep, and subscription renewal. External regrouping and resume after sleep still need confirming on Windows.
+- On real speakers, Windows and Android cover discovery, active playback, rapid volume and mute commands, external regrouping, network loss and recovery, resume after sleep, and subscription renewal. With SDK 0.15.2, Windows passed external regrouping, resume after sleep, subscription renewal and a 40-second network drop on 2026-12-23. The other checks still need a run on the release build.
 - Discovery is checked on a non-default LAN interface.
 
 ## v0.8 - Test distribution

@@ -234,9 +234,9 @@ The SDK supplements GENA with polling. Historical SDK 0.5.2 traces saw periodic 
 
 The callback listener uses the SDK's configured TCP port range (3400-3500 in the pinned default configuration). The speakers must be able to connect back to it.
 
-The SDK advertises one callback address for every speaker: the numerically lowest RFC 1918 address on the host, chosen without checking which interface shares the speaker's subnet. On an Android phone with mobile data enabled, a carrier-assigned `10.x` address can sort below the Wi-Fi address. Speakers then cannot deliver any NOTIFY, and oto only sees changes through the SDK's delayed polling fallback. This was reproduced with SDK 0.11.2 on 2026-12-22: oto advertised the mobile address, a bare listener on the phone's Wi-Fi address received events from both speakers, and oto received them too once mobile data was off. The selection code in SDK 0.15.2 is unchanged.
+The SDK advertises one callback address for every speaker: the numerically lowest RFC 1918 address on the host, chosen without checking which interface shares the speaker's subnet. On an Android phone with mobile data enabled, a carrier-assigned `10.x` address can sort below the Wi-Fi address. Speakers then cannot deliver any NOTIFY, and oto only sees changes through the SDK's delayed polling fallback. This was reproduced with SDK 0.11.2 on 2026-12-22: oto advertised the mobile address, a bare listener on the phone's Wi-Fi address received events from both speakers, and oto received them too once mobile data was off. SDK 0.15.2 still advertised the mobile address on the same phone on 2026-12-22. Its fallback was faster in one comparison: the first room values appeared about 25 seconds after launch, against about 41 with 0.11.2.
 
-In the same session both speakers answered every UNSUBSCRIBE with `412`, from the SDK and from a standalone client. Event delivery was also irregular on Windows and to the standalone listener, ranging from about a second to more than 30 seconds. Whether undeliverable subscriptions left to expire cause those delays is not established.
+In the same session both speakers answered every UNSUBSCRIBE with `412`, from the SDK and from a standalone client. Event delivery was also irregular on Windows and to the standalone listener, ranging from about a second to more than 30 seconds. A phone with an undeliverable callback also appears to slow other clients. Windows with SDK 0.15.2 showed first values about 5 seconds after launch once the phone app had been closed for six minutes, but took about 24 seconds in both runs with the phone app open. The mechanism is not established.
 
 ### Shutdown
 
@@ -256,7 +256,7 @@ After a regroup, the old pump's coordinator maps are stale. It temporarily drops
 
 Track changes can emit intermediate and resolved metadata; apply later values rather than assuming one event per track. `Transitioning` is a real playback state. A speaker joining a group can report `PLAYING` with an `x-rincon:` track URI while the group is stopped; if that event arrives before the topology refresh, oto can briefly show the room as playing. Group-volume writes can also emit per-member volume changes; the group master uses the separate `GroupVolume` event, not an inferred average of room volumes.
 
-Historical acceptance observed subscriptions recovering after a 20-30 second host-network outage. That does not establish recovery after longer outages or guarantee that every missed value is replayed. Health events currently report command-time network failure/recovery; idle silence can remain undetected.
+Historical acceptance observed subscriptions recovering after a 20-30 second host-network outage. That does not establish recovery after longer outages or guarantee that every missed value is replayed. SDK 0.15.2 also recovered on Windows on 2026-12-23, after hours of sleep and after a 40-second unplugged cable, with no user action. After waking, oto showed an outdated volume for nearly a minute before correcting it, with no warning. Health events currently report command-time network failure/recovery; idle silence can remain undetected.
 
 ### Raw GENA alternative
 
