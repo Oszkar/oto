@@ -2,7 +2,7 @@
 //!
 //! All network I/O lives in this module; `adapter.rs` delegates here after
 //! resolving ids to IP addresses. Shapes are hardware-validated - see
-//! `examples/group_ops_probe.rs` (Sections 2 + 3). Error mapping reuses
+//! `tests/live_grouping.rs`. Error mapping reuses
 //! `control::map_sdk_err` so a SOAP fault / network failure maps to the same
 //! `WireError` variants as the playback commands.
 

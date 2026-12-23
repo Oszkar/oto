@@ -27,7 +27,7 @@ Milestone status and forward scope. [Architecture](ARCHITECTURE.md) describes th
 Make the existing features dependable, keeping the current core types, `Wire` trait, and FRB surface:
 
 1. **Recover from stopped live updates.** On `main`, not yet released. When the event stream fails, Home keeps cached rooms, says that live updates stopped, and offers a network scan. See [Live events](ARCHITECTURE.md#live-events).
-2. **[Upgrade the Sonos SDK](https://github.com/Oszkar/oto/issues/195).** Move to 0.15.2 and rebuild the event setup and teardown around its new subscription API. Replace the error-text matching with the SDK's structured errors. Keep oto's own SSDP discovery, which still has safeguards the SDK lacks. One accepted limitation: after a failed connection, the new SDK rejects every request to that speaker for 30 seconds, so a network scan can fail just after Wi-Fi returns.
+2. **[Upgrade the Sonos SDK](https://github.com/Oszkar/oto/issues/195).** Move to 0.15.2, with event setup and teardown on its new subscription API and its structured errors in place of text matching. oto keeps its own SSDP discovery, which still has safeguards the SDK lacks. One accepted limitation is the SDK's [30-second unreachable-host memo](sonos-notes.md#error-mapping---apierror--wireerror): a network scan can fail just after Wi-Fi returns.
 3. **[Investigate slow Android updates](https://github.com/Oszkar/oto/issues/172).** Compare startup and update timings before and after the SDK upgrade. Close the issue only if the measurements support it.
 4. **Limit automatic discovery retries.** See [Discovery retries and scan coordination](#discovery-retries-and-scan-coordination).
 5. **Finish targeted cleanup.** Keep the debug FRB mock-injection seam required by the Windows integration gate and correct its stale removal TODO. Reassess the XML advisory exceptions: matching a reply to its sender does not authenticate a LAN peer. Defer exact multi-monitor bounds unless real use establishes a need for the additional dependency.
@@ -35,7 +35,7 @@ Make the existing features dependable, keeping the current core types, `Wire` tr
 ### v0.7 acceptance
 
 - `just check`, `just test`, Windows FRB integration, and both platform builds pass for the release commit.
-- On real speakers, Windows and Android cover discovery, active playback, rapid volume and mute commands, external regrouping, network loss and recovery, resume after sleep, and subscription renewal. External regrouping and resume after sleep still need confirming on Windows.
+- On real speakers, Windows and Android cover discovery, active playback, rapid volume and mute commands, external regrouping, network loss and recovery, resume after sleep, and subscription renewal. With SDK 0.15.2, Windows passed external regrouping, resume after sleep, subscription renewal and a 40-second network drop on 2026-12-23. The other checks still need a run on the release build.
 - Discovery is checked on a non-default LAN interface.
 
 ## v0.8 - Test distribution
@@ -76,11 +76,11 @@ Revisit only if real use shows that command-time health is insufficient. Possibl
 
 ### Live-update delivery
 
-On Android with mobile data enabled, the SDK can advertise a callback address the speakers cannot reach, leaving oto on delayed polling. The fix belongs upstream: select the callback address from the interface on the speaker's subnet. Moving to SDK 0.15.2 does not resolve it. A narrow handoff race also remains: a stream requested for one wire can take the receiver of a wire installed moments later, whose own subscription then fails and shows the stopped notice until another scan. Fixing it requires the bridge subscription to name the generation it may consume. Also investigate irregular event delivery and the temporary false playing state after an external regroup. Radio ads can show a long raw URL as the track title. Protocol observations are in [Sonos notes](sonos-notes.md#sdk-polling-and-renewal).
+On Android with mobile data enabled, the SDK can advertise a callback address the speakers cannot reach, leaving oto on delayed polling. The fix belongs upstream: select the callback address from the interface on the speaker's subnet. SDK 0.15.2 still behaves this way. A narrow handoff race also remains: a stream requested for one wire can take the receiver of a wire installed moments later, whose own subscription then fails and shows the stopped notice until another scan. Fixing it requires the bridge subscription to name the generation it may consume. Also investigate irregular event delivery and the temporary false playing state after an external regroup. Radio ads can show a long raw URL as the track title. Protocol observations are in [Sonos notes](sonos-notes.md#sdk-polling-and-renewal).
 
 ### Upstream SSDP safeguards
 
-oto retains explicit multicast egress selection and an absolute receive deadline. Offering those safeguards upstream and validating a non-default LAN interface remain useful follow-ups. Replace oto's implementation only after equivalent behavior and hardware validation; see [SSDP discovery](sonos-notes.md#ssdp-discovery).
+SDK 0.15.2 has explicit multicast egress and a receive deadline. It does not validate the response status and `ST`, match `LOCATION` to the responder, or cap candidates and topology requests, as oto does. Offering those checks upstream and validating a non-default LAN interface remain useful follow-ups. Replace oto's implementation only after equivalent behavior and hardware validation; see [SSDP discovery](sonos-notes.md#ssdp-discovery).
 
 ### IPv6 SSDP coverage
 
