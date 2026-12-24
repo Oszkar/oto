@@ -383,10 +383,12 @@ impl Wire for SonosWire {
         // is the "discover() minus SSDP" fast path a regroup re-discover uses.
         // Unseeded (`new()`) runs the full multi-NIC SSDP path as before.
         let candidates: Vec<String> = if self.seed_ips.is_empty() {
-            ssdp::discover_hosts(SSDP_TIMEOUT)?
-                .iter()
-                .map(ToString::to_string)
-                .collect()
+            let responders = ssdp::discover_hosts(SSDP_TIMEOUT)?;
+            // A validated reply clears any recent connect timeout before topology SOAP.
+            for &ip in &responders {
+                self.client.mark_reachable(ip.into());
+            }
+            responders.iter().map(ToString::to_string).collect()
         } else {
             self.seed_ips.iter().map(IpAddr::to_string).collect()
         };
