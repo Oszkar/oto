@@ -1252,9 +1252,9 @@ dependencies = [
 
 [[package]]
 name = "sonos-api"
-version = "0.15.2"
+version = "0.15.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b619fd12ef99f4712e393c4117b10d242517d33c32690c08c4662bcadcc8a9e"
+checksum = "c107bafb4044c98e0d74aebb4785178cee6724496d77e83129632c9aaa4ec672"
 dependencies = [
  "paste",
  "quick-xml",
@@ -1266,9 +1266,9 @@ dependencies = [
 
 [[package]]
 name = "sonos-sdk-discovery"
-version = "0.15.2"
+version = "0.15.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "62146afb453910a5e6bdefad31975fd3b927487069555b9a16af12fcb8aa84f1"
+checksum = "3434ca67e36f75f9ce101e1159371dafc39f9113dc86fc7eb204872f21c81125"
 dependencies = [
  "if-addrs 0.15.0",
  "quick-xml",

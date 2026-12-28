@@ -29,7 +29,7 @@ oto-wire = { path = "crates/wire" }
 # Low-level UPnP SOAP client used directly in oto-wire for production
 # control operations (play/pause/vol/mute/state).
 # See AGENTS.md §4.
-sonos-api = "=0.15.2"
+sonos-api = "=0.15.3"
 
 # Reactive event stack from upstream crates.io. Keep the whole SDK family
 # aligned and re-run the hardware acceptance checks when upgrading.
@@ -37,7 +37,7 @@ sonos-api = "=0.15.2"
 # `sonos-sdk-discovery` is used only for the `Device` type that
 # `StateManager::add_devices` takes; oto runs its own SSDP.
 sonos-sdk-state = "=0.15.2"
-sonos-sdk-discovery = "=0.15.2"
+sonos-sdk-discovery = "=0.15.3"
 
 # XML parser used by oto-wire's DIDL-Lite track-metadata parser
 # (parse_track_didl in control.rs). Already in the locked graph via
