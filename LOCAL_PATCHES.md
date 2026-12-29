@@ -9,6 +9,7 @@ Local third-party integration changes. Reapply the active Cargokit patches when 
 | 3 | `app/rust_builder/macos/oto_native.podspec` | Retained pending macOS validation |
 | 4 | Cargokit `build_tool/lib/src/{builder,rustup}.dart` | Active: respect the repository Rust toolchain |
 | 5 | Cargokit `run_build_tool.cmd` | Active: propagate build failures on Windows |
+| 6 | Cargokit Gradle build task | Active: run the native build with Gradle 9 |
 
 ## 1. cargokit/gradle/plugin.gradle - drop 32-bit ABIs
 
@@ -91,3 +92,7 @@ be logged while Gradle still packaged an older native library successfully.
 Validate a nonzero launcher result for an invalid build-tool command, and build
 the APK and Windows app successfully. Do not accept a successful Flutter exit
 code if the log contains `Cargokit BuildTool failed`.
+
+## 6. Cargokit process execution on Gradle 9
+
+Gradle 9 removed the Project.exec API. CargoKitBuildTask uses injected ExecOperations for both the Unix launcher permission change and the native build. Preserve both calls when updating the vendored plugin. Validate with the debug APK build.

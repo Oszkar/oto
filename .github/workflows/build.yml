@@ -69,7 +69,7 @@ jobs:
           tool: cargo-ndk
 
       - name: Install flutter_rust_bridge_codegen
-        run: cargo install flutter_rust_bridge_codegen --version 2.12.0 --locked
+        run: cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
 
       - name: flutter pub get
         working-directory: app
@@ -81,6 +81,21 @@ jobs:
       - name: Build debug APK
         working-directory: app
         run: flutter build apk --debug
+
+      - name: Verify packaged Android ABIs
+        working-directory: app
+        run: |
+          python3 - <<'PY'
+          from zipfile import ZipFile
+
+          expected = {"arm64-v8a", "x86_64"}
+          with ZipFile("build/app/outputs/flutter-apk/app-debug.apk") as apk:
+              libraries = [p.split("/") for p in apk.namelist() if p.startswith("lib/") and p.endswith(".so")]
+          packaged = {abi for _, abi, _ in libraries}
+          bridge = {abi for _, abi, name in libraries if name == "liboto_native.so"}
+          if packaged != expected or bridge != expected:
+              raise SystemExit(f"Unexpected APK contents: packaged ABIs {packaged}, oto_native ABIs {bridge}")
+          PY
 
       - uses: actions/upload-artifact@v7
         with:

@@ -140,7 +140,7 @@ abstract class _$Discovery extends $AsyncNotifier<rust_api.Topology> {
   FutureOr<rust_api.Topology> build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref =
         this.ref as $Ref<AsyncValue<rust_api.Topology>, rust_api.Topology>;
     final element =
@@ -151,7 +151,7 @@ abstract class _$Discovery extends $AsyncNotifier<rust_api.Topology> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }
 
@@ -239,7 +239,7 @@ abstract class _$WireInstallSignal extends $Notifier<int> {
   int build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<int, int>;
     final element =
         ref.element
@@ -249,7 +249,7 @@ abstract class _$WireInstallSignal extends $Notifier<int> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }
 
@@ -291,7 +291,7 @@ abstract class _$DiscoveryRetrying extends $Notifier<bool> {
   bool build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<bool, bool>;
     final element =
         ref.element
@@ -301,6 +301,6 @@ abstract class _$DiscoveryRetrying extends $Notifier<bool> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

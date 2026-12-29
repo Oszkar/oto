@@ -4,7 +4,7 @@
 // via a fixture notifier) and `playbackControllerProvider` (a spy capturing
 // command calls). The spy lets the tests assert that tapping play/pause or
 // dragging the slider routes through the controller, without touching Rust.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oto/src/rust/api.dart' as rust_api;
 import 'package:oto/src/state/commands.dart';

@@ -10,7 +10,7 @@
 /// nothing in the shipped app imports it.
 library;
 
-import 'package:flutter/material.dart' show ThemeMode;
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 import '../src/rust/api.dart' as rust_api;
 import '../src/state/commands.dart';

@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'api.dart';
@@ -9,6 +9,7 @@ part of 'api.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -20,7 +21,7 @@ mixin _$ChangeEventDto {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto);
 }
 
 
@@ -29,7 +30,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'ChangeEventDto()';
+    return 'ChangeEventDto()';
 }
 
 
@@ -233,16 +234,18 @@ $ChangeEventDto_VolumeCopyWith<ChangeEventDto_Volume> get copyWith => _$ChangeEv
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_Volume&&(identical(other.speakerId, speakerId) || other.speakerId == speakerId)&&(identical(other.volume, volume) || other.volume == volume));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_Volume&&(identical(other.speakerId, speakerId) || other.speakerId == speakerId)&&(identical(other.volume, volume) || other.volume == volume));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,speakerId,volume);
+int get hashCode {
+    return Object.hash(runtimeType,speakerId,volume);
+}
 
 @override
 String toString() {
-  return 'ChangeEventDto.volume(speakerId: $speakerId, volume: $volume)';
+    return 'ChangeEventDto.volume(speakerId: $speakerId, volume: $volume)';
 }
 
 
@@ -301,16 +304,18 @@ $ChangeEventDto_MuteCopyWith<ChangeEventDto_Mute> get copyWith => _$ChangeEventD
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_Mute&&(identical(other.speakerId, speakerId) || other.speakerId == speakerId)&&(identical(other.muted, muted) || other.muted == muted));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_Mute&&(identical(other.speakerId, speakerId) || other.speakerId == speakerId)&&(identical(other.muted, muted) || other.muted == muted));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,speakerId,muted);
+int get hashCode {
+    return Object.hash(runtimeType,speakerId,muted);
+}
 
 @override
 String toString() {
-  return 'ChangeEventDto.mute(speakerId: $speakerId, muted: $muted)';
+    return 'ChangeEventDto.mute(speakerId: $speakerId, muted: $muted)';
 }
 
 
@@ -369,16 +374,18 @@ $ChangeEventDto_PlaybackCopyWith<ChangeEventDto_Playback> get copyWith => _$Chan
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_Playback&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.state, state) || other.state == state));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_Playback&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.state, state) || other.state == state));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,groupId,state);
+int get hashCode {
+    return Object.hash(runtimeType,groupId,state);
+}
 
 @override
 String toString() {
-  return 'ChangeEventDto.playback(groupId: $groupId, state: $state)';
+    return 'ChangeEventDto.playback(groupId: $groupId, state: $state)';
 }
 
 
@@ -437,16 +444,18 @@ $ChangeEventDto_TrackCopyWith<ChangeEventDto_Track> get copyWith => _$ChangeEven
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_Track&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.track, track) || other.track == track));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_Track&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.track, track) || other.track == track));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,groupId,track);
+int get hashCode {
+    return Object.hash(runtimeType,groupId,track);
+}
 
 @override
 String toString() {
-  return 'ChangeEventDto.track(groupId: $groupId, track: $track)';
+    return 'ChangeEventDto.track(groupId: $groupId, track: $track)';
 }
 
 
@@ -505,16 +514,18 @@ $ChangeEventDto_GroupVolumeCopyWith<ChangeEventDto_GroupVolume> get copyWith => 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_GroupVolume&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.volume, volume) || other.volume == volume));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_GroupVolume&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.volume, volume) || other.volume == volume));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,groupId,volume);
+int get hashCode {
+    return Object.hash(runtimeType,groupId,volume);
+}
 
 @override
 String toString() {
-  return 'ChangeEventDto.groupVolume(groupId: $groupId, volume: $volume)';
+    return 'ChangeEventDto.groupVolume(groupId: $groupId, volume: $volume)';
 }
 
 
@@ -573,16 +584,18 @@ $ChangeEventDto_GroupMuteCopyWith<ChangeEventDto_GroupMute> get copyWith => _$Ch
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_GroupMute&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.muted, muted) || other.muted == muted));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_GroupMute&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.muted, muted) || other.muted == muted));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,groupId,muted);
+int get hashCode {
+    return Object.hash(runtimeType,groupId,muted);
+}
 
 @override
 String toString() {
-  return 'ChangeEventDto.groupMute(groupId: $groupId, muted: $muted)';
+    return 'ChangeEventDto.groupMute(groupId: $groupId, muted: $muted)';
 }
 
 
@@ -641,16 +654,18 @@ $ChangeEventDto_SubscriptionErrorCopyWith<ChangeEventDto_SubscriptionError> get 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_SubscriptionError&&(identical(other.speakerId, speakerId) || other.speakerId == speakerId)&&(identical(other.message, message) || other.message == message));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_SubscriptionError&&(identical(other.speakerId, speakerId) || other.speakerId == speakerId)&&(identical(other.message, message) || other.message == message));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,speakerId,message);
+int get hashCode {
+    return Object.hash(runtimeType,speakerId,message);
+}
 
 @override
 String toString() {
-  return 'ChangeEventDto.subscriptionError(speakerId: $speakerId, message: $message)';
+    return 'ChangeEventDto.subscriptionError(speakerId: $speakerId, message: $message)';
 }
 
 
@@ -708,16 +723,18 @@ $ChangeEventDto_SubscriptionRecoveredCopyWith<ChangeEventDto_SubscriptionRecover
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_SubscriptionRecovered&&(identical(other.speakerId, speakerId) || other.speakerId == speakerId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_SubscriptionRecovered&&(identical(other.speakerId, speakerId) || other.speakerId == speakerId));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,speakerId);
+int get hashCode {
+    return Object.hash(runtimeType,speakerId);
+}
 
 @override
 String toString() {
-  return 'ChangeEventDto.subscriptionRecovered(speakerId: $speakerId)';
+    return 'ChangeEventDto.subscriptionRecovered(speakerId: $speakerId)';
 }
 
 
@@ -769,7 +786,7 @@ class ChangeEventDto_TopologyChanged extends ChangeEventDto {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_TopologyChanged);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ChangeEventDto_TopologyChanged);
 }
 
 
@@ -778,7 +795,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'ChangeEventDto.topologyChanged()';
+    return 'ChangeEventDto.topologyChanged()';
 }
 
 
@@ -801,16 +818,21 @@ $CommandErrorCopyWith<CommandError> get copyWith => _$CommandErrorCopyWithImpl<C
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandError&&(identical(other.field0, field0) || other.field0 == field0));
+  final _this = this as CommandError;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandError&&(identical(other.field0, _this.field0) || other.field0 == _this.field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+  final _this = this as CommandError;
+  return Object.hash(runtimeType,_this.field0);
+}
 
 @override
 String toString() {
-  return 'CommandError(field0: $field0)';
+  final _this = this as CommandError;
+  return 'CommandError(field0: ${_this.field0})';
 }
 
 
@@ -1003,16 +1025,18 @@ $CommandError_NotFoundCopyWith<CommandError_NotFound> get copyWith => _$CommandE
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandError_NotFound&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandError_NotFound&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'CommandError.notFound(field0: $field0)';
+    return 'CommandError.notFound(field0: $field0)';
 }
 
 
@@ -1069,16 +1093,18 @@ $CommandError_NetworkCopyWith<CommandError_Network> get copyWith => _$CommandErr
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandError_Network&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandError_Network&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'CommandError.network(field0: $field0)';
+    return 'CommandError.network(field0: $field0)';
 }
 
 
@@ -1135,16 +1161,18 @@ $CommandError_SonosCopyWith<CommandError_Sonos> get copyWith => _$CommandError_S
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandError_Sonos&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandError_Sonos&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'CommandError.sonos(field0: $field0)';
+    return 'CommandError.sonos(field0: $field0)';
 }
 
 
@@ -1191,7 +1219,7 @@ mixin _$DiscoveryError {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DiscoveryError);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DiscoveryError);
 }
 
 
@@ -1200,7 +1228,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'DiscoveryError()';
+    return 'DiscoveryError()';
 }
 
 
@@ -1367,16 +1395,18 @@ $DiscoveryError_NetworkCopyWith<DiscoveryError_Network> get copyWith => _$Discov
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DiscoveryError_Network&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DiscoveryError_Network&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'DiscoveryError.network(field0: $field0)';
+    return 'DiscoveryError.network(field0: $field0)';
 }
 
 
@@ -1428,7 +1458,7 @@ class DiscoveryError_NoDevicesFound extends DiscoveryError {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DiscoveryError_NoDevicesFound);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DiscoveryError_NoDevicesFound);
 }
 
 
@@ -1437,7 +1467,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'DiscoveryError.noDevicesFound()';
+    return 'DiscoveryError.noDevicesFound()';
 }
 
 
@@ -1465,16 +1495,18 @@ $DiscoveryError_SdkCopyWith<DiscoveryError_Sdk> get copyWith => _$DiscoveryError
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DiscoveryError_Sdk&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DiscoveryError_Sdk&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'DiscoveryError.sdk(field0: $field0)';
+    return 'DiscoveryError.sdk(field0: $field0)';
 }
 
 

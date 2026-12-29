@@ -148,7 +148,7 @@ abstract class _$SettingsNotifier
   ({Accent accent, HomeLayout layout, ThemeMode mode}) build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref =
         this.ref
             as $Ref<
@@ -166,7 +166,7 @@ abstract class _$SettingsNotifier
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }
 
@@ -230,7 +230,7 @@ abstract class _$CurrentHomeLayout extends $Notifier<HomeLayout> {
   HomeLayout build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<HomeLayout, HomeLayout>;
     final element =
         ref.element
@@ -240,6 +240,6 @@ abstract class _$CurrentHomeLayout extends $Notifier<HomeLayout> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

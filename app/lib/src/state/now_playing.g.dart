@@ -265,7 +265,7 @@ abstract class _$NowPlayingPosition extends $Notifier<NowPlayingProgress> {
   NowPlayingProgress build(String groupId);
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<NowPlayingProgress, NowPlayingProgress>;
     final element =
         ref.element
@@ -275,6 +275,6 @@ abstract class _$NowPlayingPosition extends $Notifier<NowPlayingProgress> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, () => build(_$args));
+    return element.handleCreate(ref, () => build(_$args));
   }
 }

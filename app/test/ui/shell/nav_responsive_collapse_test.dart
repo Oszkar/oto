@@ -3,7 +3,7 @@
 // collapsing INTO the pane when the window widens; this covers the reverse -
 // the dialog collapsing into the full-screen phone route when the window
 // narrows while it's open.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

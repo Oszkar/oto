@@ -5,7 +5,7 @@ library;
 
 // `Viewport` here is the showcase's phone/tablet/desktop selector, not
 // Flutter's scrolling `Viewport` widget - hide the latter to disambiguate.
-import 'package:flutter/material.dart' hide Viewport;
+import 'package:material_ui/material_ui.dart' hide Viewport;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oto/showcase/entries.dart';
 import 'package:oto/showcase/showcase_app.dart';

@@ -15,10 +15,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_21.toString()
-    }
-
     defaultConfig {
         applicationId = "me.oszkar.oto"
         minSdk = 35
@@ -26,6 +22,8 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         ndk {
+            // Flutter prepopulates this set with its supported ABIs.
+            abiFilters.clear()
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
     }
@@ -34,6 +32,12 @@ android {
         release {
             signingConfig = signingConfigs.getByName("debug")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
     }
 }
 

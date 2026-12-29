@@ -3,7 +3,7 @@
 // Mirrors the harness in now_playing_test.dart (same `wrap()` fixture from
 // `_fixtures.dart`), but pumps the body directly with no `OtoScaffold`
 // ancestor to prove it is embeddable.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oto/src/ui/now_playing/now_playing_screen.dart';
 
