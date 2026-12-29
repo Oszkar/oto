@@ -6,7 +6,7 @@
 /// keeps the showcase backend-free as screens evolve.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oto/showcase/entries.dart';
 import 'package:oto/showcase/showcase_app.dart';

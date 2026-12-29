@@ -79,7 +79,7 @@ abstract class _$Sources extends $Notifier<List<Source>> {
   List<Source> build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<List<Source>, List<Source>>;
     final element =
         ref.element
@@ -89,6 +89,6 @@ abstract class _$Sources extends $Notifier<List<Source>> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

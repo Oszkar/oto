@@ -47,7 +47,7 @@ abstract class _$EventHealth extends $Notifier<EventStreamHealth> {
   EventStreamHealth build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<EventStreamHealth, EventStreamHealth>;
     final element =
         ref.element
@@ -57,7 +57,7 @@ abstract class _$EventHealth extends $Notifier<EventStreamHealth> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }
 
@@ -416,7 +416,7 @@ abstract class _$ChangeEvents extends $StreamNotifier<rust_api.ChangeEventDto> {
   Stream<rust_api.ChangeEventDto> build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref =
         this.ref
             as $Ref<
@@ -434,6 +434,6 @@ abstract class _$ChangeEvents extends $StreamNotifier<rust_api.ChangeEventDto> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

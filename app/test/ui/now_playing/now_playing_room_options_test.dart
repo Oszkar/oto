@@ -2,7 +2,7 @@
 // join/leave-group kebab with it - a solo room had no room-level affordance at
 // all short of resizing the window. The kebab now lives in the Now Playing pane
 // header, which is what a wide room tap selects into.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oto/src/state/model/group_state.dart';
 import 'package:oto/src/state/model/household.dart';

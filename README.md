@@ -46,7 +46,7 @@ Local control only: no Sonos account, cloud API, or multi-household support. Shu
 Install Cargo tools, then resolve app and workspace dependencies:
 
 ```bash
-cargo install flutter_rust_bridge_codegen --version 2.12.0 --locked
+cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
 cargo install cargo-ndk cargo-nextest cargo-deny --locked
 just bootstrap
 ```

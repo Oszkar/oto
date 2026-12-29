@@ -13,6 +13,12 @@ analyzer:
     # which surfaces as `uri_does_not_exist` errors when CI's analyzer
     # traverses the whole tree.
     - rust_builder/cargokit/**
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
 
 linter:
   rules:

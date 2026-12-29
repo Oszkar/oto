@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// User-selectable accent hue. Default is [Accent.teal].
 ///

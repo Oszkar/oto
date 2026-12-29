@@ -39,7 +39,7 @@ updates:
         patterns: ["*"]
         exclude-patterns: ["sonos-api", "sonos-sdk-*"]
     ignore:
-      # FRB Rust/Dart/codegen must move together; tracked in #168.
+      # Upgrade FRB on Rust and Dart together with the matching CLI.
       - dependency-name: "flutter_rust_bridge"
       # quick-xml is exact-pinned (=0.31.0) to share ONE version with
       # sonos-api / the sonos-sdk-* family ("unify, don't bump", see
@@ -64,21 +64,15 @@ updates:
       timezone: Asia/Tokyo
     open-pull-requests-limit: 5
     groups:
+      generators:
+        patterns: ["freezed*", "riverpod_*", "flutter_riverpod", "build_runner"]
       pub:
         patterns: ["*"]
-        # Newer window_manager releases require Flutter >=3.47. Keep
-        # those PRs separate while the project targets Flutter 3.44.
-        exclude-patterns: ["window_manager"]
-    # Coordinated generator/SDK upgrade is tracked in #168. Keep unrelated
-    # updates flowing until a compatible package set has been validated.
+        # Desktop upgrades can require a native window API migration.
+        exclude-patterns: ["window_manager", "freezed*", "riverpod_*", "flutter_riverpod", "build_runner"]
     ignore:
+      # FRB also needs matching Cargo and CI installer pins.
       - dependency-name: "flutter_rust_bridge"
-      - dependency-name: "flutter_riverpod"
-      - dependency-name: "riverpod_annotation"
-      - dependency-name: "riverpod_generator"
-      - dependency-name: "freezed"
-      - dependency-name: "freezed_annotation"
-      - dependency-name: "build_runner"
 
   # Cargokit FFI shim — vendored boilerplate carrying a local patch
   # (see LOCAL_PATCHES.md). `ffigen` / `flutter_lints` are dev-only deps

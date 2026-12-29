@@ -5,7 +5,7 @@
 // after MANUAL activation; this test proves the shell (`HomePage`) is what
 // activates it in the real app, so a regroup refreshes Home without a manual
 // re-discover.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,7 +57,7 @@ void main() {
 
     // Dormant before the shell mounts.
     expect(
-      container.exists(topologyControllerProvider),
+      container.read(topologyControllerProvider.exists),
       isFalse,
       reason: 'the controller is inert until something watches it',
     );
@@ -74,7 +74,7 @@ void main() {
     await tester.pump();
 
     expect(
-      container.exists(topologyControllerProvider),
+      container.read(topologyControllerProvider.exists),
       isTrue,
       reason:
           'HomePage.build watches topologyControllerProvider, activating the '

@@ -88,7 +88,7 @@ abstract class _$SelectedSource extends $Notifier<PaneSource> {
   PaneSource build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<PaneSource, PaneSource>;
     final element =
         ref.element
@@ -98,7 +98,7 @@ abstract class _$SelectedSource extends $Notifier<PaneSource> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }
 
