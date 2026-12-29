@@ -13,6 +13,8 @@ just check      # gen-check + cargo fmt + clippy + flutter analyze + cargo deny
 just test       # cargo nextest + flutter test
 ```
 
+On Ubuntu, install `libgtk-3-dev`, `libx11-dev`, and `libxi-dev` before running Flutter tests. The window manager compiles its native Linux library on the test host.
+
 Generated source (`app/lib/src/rust/`, `native/src/frb_generated*`, `**/*.g.dart`) is committed. Always run `just gen` before committing changes to inputs. The Lefthook hooks (`just install-hooks`) mirror CI locally: pre-commit catches stale generated source and rustfmt drift, pre-push runs clippy + cargo-nextest, and commit-msg enforces Conventional Commits. CI's `Generated source freshness` job catches stale generated source server-side.
 
 ## Android cross-builds
