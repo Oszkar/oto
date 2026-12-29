@@ -22,6 +22,8 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         ndk {
+            // Flutter prepopulates this set with its supported ABIs.
+            abiFilters.clear()
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
     }
