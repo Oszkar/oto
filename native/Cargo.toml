@@ -36,7 +36,7 @@ sonos-api = "=0.15.3"
 # `sonos-sdk-state` brings in the event engine (`sonos-sdk-events`).
 # `sonos-sdk-discovery` is used only for the `Device` type that
 # `StateManager::add_devices` takes; oto runs its own SSDP.
-sonos-sdk-state = "=0.15.2"
+sonos-sdk-state = "=0.15.3"
 sonos-sdk-discovery = "=0.15.3"
 
 # XML parser used by oto-wire's DIDL-Lite track-metadata parser
