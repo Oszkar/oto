@@ -146,7 +146,7 @@ Paused and transitioning states were also observed during subsequent live-event 
 
 The SDK reports an HTTP error without a SOAP fault, such as a `503` from a speaker that is still starting, as `NetworkError`. oto therefore shows that speaker as unreachable until a later command succeeds. SDK 0.11.2 and earlier reported every HTTP 500 as `NetworkError`, which oto separated by matching the message text; SDK 0.15.2 removed the need.
 
-**Unreachable-host memo.** After a connect times out or finds a speaker unreachable, the SDK fails every request to that address for 30 seconds without trying it. The memo is process-wide and has no reset, so a network scan can still fail just after Wi-Fi returns. A refused connection does not trigger it. [A reset or shorter window is requested upstream](https://github.com/Oszkar/oto/issues/195).
+**Unreachable-host memo.** After a connect times out or finds a speaker unreachable, the SDK fails every request to that address for 30 seconds without trying it. The memo is process-wide. On SDK 0.15.3, oto clears it for each validated SSDP responder before fetching topology. A seeded refresh has only cached addresses and preserves the memo. A refused connection does not trigger it. [Upstream recovery behavior](https://github.com/tatimblin/sonos-sdk/pull/241).
 
 ## DIDL-Lite track metadata
 
@@ -230,7 +230,7 @@ Historical hardware runs found delayed or missing seed notifications on repeated
 
 ### SDK polling and renewal
 
-The SDK supplements GENA with polling. Historical SDK 0.5.2 traces saw periodic position updates and renewals near 25 minutes for an 1800-second subscription. These timings are observations, not oto latency guarantees. SDK 0.15.2 requests 300-second subscriptions and polls a subscription whose first NOTIFY has not arrived within 15 seconds, starting at a 5-second interval. oto does not expose the SDK position stream; Now Playing anchors its clock from `GetPositionInfo`.
+The SDK supplements GENA with polling. Historical SDK 0.5.2 traces saw periodic position updates and renewals near 25 minutes for an 1800-second subscription. These timings are observations, not oto latency guarantees. SDK 0.15.3 requests 300-second subscriptions. If the first NOTIFY is missing one second after a successful SUBSCRIBE, the SDK polls immediately. A first NOTIFY stops fallback polling. A failed SUBSCRIBE still has a five-second initial poll delay. [Upstream timing measurements](https://github.com/tatimblin/sonos-sdk/pull/242). oto does not expose the SDK position stream; Now Playing anchors its clock from `GetPositionInfo`.
 
 The callback listener uses the SDK's configured TCP port range (3400-3500 in the pinned default configuration). The speakers must be able to connect back to it.
 

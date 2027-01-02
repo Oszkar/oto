@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog][kac]; the project follows [Semantic Ve
 
 ### Changed
 
-- Updated the Sonos SDK family to 0.15.2. After a speaker cannot be reached, new requests to it fail at once for 30 seconds, so a scan right after Wi-Fi returns may need repeating.
+- Updated the Sonos SDK family to 0.15.3. A fresh scan can retry speakers as soon as they answer discovery after Wi-Fi returns. When initial speaker events are late, oto starts polling for room state after one second.
 
 ### Fixed
 

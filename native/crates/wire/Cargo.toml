@@ -19,7 +19,7 @@ workspace = true
 #   cargo nextest run -p oto-wire --features live-tests --run-ignored ignored-only
 # (The `#[ignore]` markers stay as belt-and-braces: even with the
 # feature on, plain `cargo test` won't run them without `--ignored`.)
-live-tests = []
+live-tests = ["sonos-api/test-support"]
 
 [dependencies]
 oto-core = { workspace = true }

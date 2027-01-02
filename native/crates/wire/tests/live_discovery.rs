@@ -6,6 +6,30 @@
 
 use oto_core::Wire;
 use oto_wire::SonosWire;
+use sonos_api::SonosClient;
+use std::time::{Duration, Instant};
+
+#[test]
+#[ignore = "requires a real Sonos LAN"]
+fn fresh_scan_recovers_before_unreachable_memo_expires() {
+    let wire = SonosWire::new();
+    let snapshot = wire.discover().expect("initial discovery");
+    let ips: Vec<_> = snapshot.speakers.iter().map(|speaker| speaker.ip).collect();
+    assert!(!ips.is_empty());
+
+    let client = SonosClient::new();
+    let start = Instant::now();
+    for &ip in &ips {
+        client.mark_unreachable(ip);
+    }
+    assert!(SonosWire::new_seeded(ips.clone()).discover().is_err());
+    assert!(ips.iter().all(|&ip| client.is_skipping(ip)));
+
+    let recovered = wire.discover().expect("fresh scan after simulated timeout");
+    assert!(start.elapsed() < Duration::from_secs(30));
+    assert!(ips.iter().any(|&ip| !client.is_skipping(ip)));
+    assert!(!recovered.groups.is_empty());
+}
 
 #[test]
 #[ignore = "requires a real Sonos LAN"]
