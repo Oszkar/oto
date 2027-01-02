@@ -49,7 +49,7 @@ platforms = platforms.findAll { it != "android-arm" && it != "android-x86" }.uni
 
 1. Update the vendored `app/rust_builder/cargokit/` tree.
 2. Reapply platform filtering and the toolchain/error-propagation patches below unless the new version provides equivalent behavior. Locate the edits with `rg "LOCAL PATCH" app/rust_builder/`.
-3. Run `just build-apk`; neither `i686-linux-android` nor `armv7-linux-androideabi` should be requested.
+3. Run `just build-apk` and verify that Cargo skips `i686-linux-android` and `armv7-linux-androideabi`. The [app Gradle configuration](app/android/app/build.gradle.kts) also restricts the packaged ABIs. The [build workflow](.github/workflows/build.yml) checks both the complete APK and the Rust library for exactly `arm64-v8a` and `x86_64`.
 4. Update this entry if the patch or its location changes.
 
 ## 2. Retired sonos-sdk TLS fork
@@ -95,4 +95,4 @@ code if the log contains `Cargokit BuildTool failed`.
 
 ## 6. Cargokit process execution on Gradle 9
 
-Gradle 9 removed the Project.exec API. CargoKitBuildTask uses injected ExecOperations for both the Unix launcher permission change and the native build. Preserve both calls when updating the vendored plugin. Validate with the debug APK build.
+Gradle 9 removed `Project.exec`. `CargoKitBuildTask` uses injected `ExecOperations` for both the Unix launcher permission change and the native build. Preserve both calls when updating the vendored plugin. Validate with `just build-apk`.

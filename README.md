@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/design-system/brand/oto-mark-512.png" alt="oto logo" width="128" height="128" />
+  <img src="docs/design-system/brand/oto-mark-512.png" alt="oto logo" width="80" height="80" />
 </p>
 
 <h1 align="center">oto</h1>
@@ -16,86 +16,113 @@
   </a>
 </p>
 
-A fast, local-first Sonos controller for Windows and Android. Flutter UI over a Rust core, connected by generated `flutter_rust_bridge` bindings. Sonos discovery, control, and live events run locally in Rust.
+oto is a local Sonos controller for Windows and Android. It finds rooms on your home network and lets you control playback, volume, and speaker groups without signing in to a Sonos account or using the Sonos cloud API.
 
-oto is a side project, primarily built with agentic engineering methods. The name means "sound" in Japanese and is a palindrome, like Sonos.
+<p align="center">
+  <a href="docs/screenshots/desktop.png"><img src="docs/screenshots/desktop.png" width="48%" alt="Desktop Home with room controls and Now Playing side by side" /></a>
+  <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" width="13.86%" alt="Phone Home with grouped and individual rooms" /></a>
+  <a href="docs/screenshots/playing.png"><img src="docs/screenshots/playing.png" width="13.86%" alt="Now Playing in dark mode on a phone" /></a>
+  <a href="docs/screenshots/group.png"><img src="docs/screenshots/group.png" width="13.86%" alt="Choosing rooms in the group editor on a phone" /></a>
+</p>
 
-## Features
+## What you can do
 
-- Discover Sonos rooms on your LAN, including hosts with multiple network interfaces.
-- Play, pause, skip tracks, and control room or group volume and mute.
-- Group and ungroup rooms, with live topology and playback updates.
-- Keep the last known rooms visible if live updates stop, with a notice on Home and a button to scan the network. The notice appears when the update stream reports an error or closes, not when updates simply go quiet.
-- View Now Playing metadata and track progress.
-- Use phone, tablet, and desktop layouts with light/dark themes and local preferences.
+- Play, pause, and skip to the previous or next track.
+- See what's playing and follow track progress when the source provides it.
+- Group rooms for synchronized playback or remove a room from a group.
+- Adjust volume and mute individual rooms or entire groups.
+- See playback, volume, and grouping changes made from other controllers.
+- Choose a light, dark, or system theme on phone, tablet, and desktop.
 
-## Scope
+oto doesn't browse music services, edit queues, or support seeking, shuffle, repeat, or EQ. To choose new music, start playback in another app, then control it from oto.
 
-Windows and Android 15+ (API 35), with 64-bit Android ABIs only. Other platform folders are scaffolding, not supported or routinely validated targets.
+## Compatibility
 
-Local control only: no Sonos account, cloud API, or multi-household support. Shuffle, repeat, seek, queue editing, and EQ controls are not implemented. oto is not affiliated with Sonos.
+oto supports **Windows (x64)** and **Android 15 or later (ARM64 or x86-64)**. It controls a single Sonos household on your local network.
 
-## Development setup
+[Hardware tests for v0.5](docs/evidence/v0.5-release/README.md) covered a Sonos Beam and a Sonos One. Other models may work, but coverage is limited.
 
-- Flutter version from [`.fvmrc`](.fvmrc).
-- Rust 1.99.1 from [`rust-toolchain.toml`](rust-toolchain.toml), installed by rustup.
-- [`just`](https://github.com/casey/just) (preferred), or `make` for the mirrored recipes.
-- Windows: Visual Studio 2022 with the "Desktop development with C++" workload and PowerShell 7+ for `just`.
-- Android: Java 21, Android SDK, and the NDK selected by Flutter. See [Android cross-builds](CONTRIBUTING.md#android-cross-builds).
+## Try oto
 
-Install Cargo tools, then resolve app and workspace dependencies:
+oto is pre-1.0. This README describes `main`. See the [changelog](CHANGELOG.md) for what's in each release. Signed distribution packages are [planned](docs/ROADMAP.md).
 
-```bash
-cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
-cargo install cargo-ndk cargo-nextest cargo-deny --locked
-just bootstrap
-```
+- **Windows** - [Build from source](#build-from-source) on a Windows PC.
+- **Android** - Build from source or download the `oto-debug-apk` artifact from a successful [build on main](https://github.com/Oszkar/oto/actions/workflows/build.yml?query=branch%3Amain). The workflow keeps each download for 14 days. Extract the archive and open `app-debug.apk` on your device.
+- **Without speakers** - Follow the [build instructions](#build-from-source) through `just bootstrap`, then run `just showcase` to explore the screens with sample rooms and playback data.
 
-Optional Git hooks: install [Lefthook](https://github.com/evilmartians/lefthook), then run `just install-hooks`.
+Connect your phone or computer to the same local network as your speakers. oto scans automatically when it opens. Select a room or group on Home to control playback.
 
-## Common commands
+## Privacy and connectivity
 
-Run from the repository root:
+oto discovers and controls speakers directly on your local network. It requires no account and sends no usage analytics. Album artwork can come from the internet when a speaker supplies an external image URL.
 
-```bash
-just gen               # regenerate committed FRB + Riverpod bindings
-just check             # generated freshness, Rust fmt/clippy, Flutter analyze, cargo deny
-just test              # Rust + Flutter unit/widget tests
-just test-integration  # Windows desktop, real FRB bridge with MockWire
-just dev               # run the app, using speakers on the LAN
-just showcase          # fixture-driven UI gallery, no speakers needed
-just build-apk         # debug Android APK
-just build-win         # debug Windows desktop
-```
+oto saves your theme, accent color, and Home layout on your device. On Windows, it also remembers the window size and position.
 
-Regenerate after changing the bridge API or an `@riverpod` provider. The [contributor guide](CONTRIBUTING.md) covers validation, version pins, hooks, and PRs.
+## Troubleshooting
 
-## Local network setup
+**No rooms found?** Check that your network allows devices to communicate with each other. Guest Wi-Fi can block discovery. After reconnecting, select **Scan network** on Home.
 
-The app and speakers must be able to reach each other on the LAN. Guest-network isolation or multicast filtering can prevent discovery.
+**Rooms appear but updates are slow?** Speakers need to connect back to oto. On Android, try turning off mobile data and restarting oto. On some phones, the app can advertise the mobile address instead of the Wi-Fi address.
 
-Allow oto's outbound SSDP multicast to UDP port 1900 and the replies to its per-interface ephemeral UDP sockets. SOAP uses TCP port 1400 on the speakers; GENA notifications require speakers to reach the app's callback listener (SDK range 3400-3500). Prefer an application-scoped firewall rule on the private LAN.
+**Home says "Live updates stopped"?** On `main`, oto keeps the last known rooms visible if the update stream fails or closes. Select **Scan network** to reconnect. A quiet stream alone won't trigger this warning.
 
-Discovery validates SSDP replies against their sender and retains up to 32 distinct hosts. Each topology lookup tries at most 8 distinct hosts, with a 30-second check before each attempt. The three-second SSDP receive window is shared across interfaces; the complete scan can take longer due to SOAP and initialization. These limits do not cap the speakers returned by a successful topology lookup or authenticate LAN peers.
+If you manage a firewall, limit any exceptions to oto on your private network.
 
-On Android, oto acquires a Wi-Fi `MulticastLock` around discovery. GENA notifications use unicast TCP. With mobile data enabled, some carrier addresses can make the SDK advertise an address the speakers cannot reach; updates then arrive late through polling. Turning mobile data off and restarting oto avoids this. Protocol details and discovery limitations are in [Sonos notes](docs/sonos-notes.md#ssdp-discovery).
-
-## Repository guide
-
-| Location | Purpose |
+| Purpose | Traffic |
 | --- | --- |
-| `app/` | Flutter UI, Riverpod state, generated Dart bridge |
-| `app/rust_builder/` | Cargokit plugin that builds the Rust library for Flutter |
-| `native/src/` | FRB API, DTO mapping, event consumer, generated Rust glue |
-| `native/crates/{core,wire,mock,app}/` | Domain, Sonos integration, test wire, runtime ownership |
-| [Architecture](docs/ARCHITECTURE.md) | Current layers, state ownership, command and event flows |
-| [Sonos notes](docs/sonos-notes.md) | Protocol constraints and SDK integration pitfalls |
-| [Design system](docs/design-system/README.md) | Canonical tokens, showcase, brand assets |
-| [Local patches](LOCAL_PATCHES.md) | Vendored changes and upgrade instructions |
-| [Agent contract](AGENTS.md) | Engineering boundaries and required checks |
+| Discovery (SSDP) | oto sends UDP to `239.255.255.250:1900` on each eligible IPv4 interface and receives replies on the sending socket. |
+| Speaker control (SOAP) | oto connects to TCP port `1400` on the speakers. |
+| Live updates (GENA) | Speakers connect to oto's listener on a TCP port in the range `3400-3500`. |
 
-## CI and releases
+See the [Sonos notes](docs/sonos-notes.md) for discovery limits, event delivery, and polling fallback.
 
-[CI](.github/workflows/ci.yml) checks generated source, Rust, Flutter, dependencies, and Android Rust cross-compilation on PRs. The [build workflow](.github/workflows/build.yml) builds a debug APK on `main`, relevant PRs, and manual dispatch. The manually dispatched [integration gate](.github/workflows/integration-gate.yml) runs the full FRB integration tests on Windows. PR-title linting and Dependabot auto-merge are described in [Contributing](CONTRIBUTING.md).
+## Build from source
 
-The app is pre-1.0; behavior and API compatibility may change between releases. See the [roadmap](docs/ROADMAP.md) for milestone status and forward scope, the [changelog](CHANGELOG.md) for release history, and [Releasing](RELEASING.md) for the release procedure. Signed distribution packages are still planned.
+Install [Flutter](https://docs.flutter.dev/get-started/install) at the version in [`.fvmrc`](.fvmrc), [rustup](https://rustup.rs/), and [just](https://github.com/casey/just). Make sure `flutter`, `dart`, `cargo`, and `just` are on your PATH. The repository [pins the Rust toolchain and targets](rust-toolchain.toml). On Windows, `just` also requires PowerShell 7 or later.
+
+- **Windows desktop** - Install Visual Studio 2022 with the **Desktop development with C++** workload.
+- **Android** - Install Java 21 and the Android SDK. Gradle selects the NDK version specified by Flutter. See [Android cross-builds](CONTRIBUTING.md#android-cross-builds).
+
+From the repository root, with a Windows desktop or Android device available, run the following commands. If Flutter prompts for a device, select your target.
+
+```sh
+just bootstrap
+just dev
+```
+
+For a debug build without launching the app, run `just build-win` or `just build-apk`. The Android APK is written to `app/build/app/outputs/flutter-apk/app-debug.apk`.
+
+## Contributing
+
+The Flutter UI uses Riverpod for state management and talks to Rust through generated `flutter_rust_bridge` bindings. Rust handles discovery, speaker control, and live updates.
+
+Generated files are committed. Install the extra tools for regeneration, checks, and tests from the repository root.
+
+```sh
+cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
+cargo install cargo-nextest cargo-deny --locked
+```
+
+| Command | When to run it |
+| --- | --- |
+| `just gen` | After changing [the Rust bridge API](native/src/api.rs) or an `@riverpod` provider. Commit the regenerated files. |
+| `just check` | Check generated files, Rust formatting, Clippy, Flutter analysis, and dependency policy. |
+| `just test` | Run Rust and Flutter tests without speakers. |
+| `just test-integration` | Exercise the full Dart/Rust bridge on Windows with simulated speakers. |
+
+See [Contributing](CONTRIBUTING.md) for hooks, CI, and pull requests. The [Makefile](Makefile) mirrors the [just recipes](justfile).
+
+### Where to start in the code
+
+- [Flutter app](app/lib/) - Screens, Riverpod state, and generated Dart bindings.
+- [Rust bridge](native/src/) - Commands, events, and conversion between Rust and Dart types.
+- [Rust crates](native/crates/) - Domain types in `core`, Sonos integration in `wire`, test fixtures in `mock`, and runtime state in `app`.
+- [Cargokit](app/rust_builder/) - Builds the Rust library for Flutter. See [local patches](LOCAL_PATCHES.md) before upgrading.
+
+The [architecture guide](docs/ARCHITECTURE.md) explains how commands and events flow through the app. The [design system](docs/design-system/README.md) covers UI components and the showcase.
+
+## About
+
+oto is a side project built primarily with AI coding agents. The name means "sound" in Japanese and is a palindrome, like Sonos.
+
+Licensed under the [MIT License](LICENSE). oto is not affiliated with Sonos.

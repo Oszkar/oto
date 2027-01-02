@@ -8,12 +8,14 @@ The format is based on [Keep a Changelog][kac]; the project follows [Semantic Ve
 
 ### Changed
 
-- Updated the Sonos SDK family to 0.15.3. A fresh scan can retry speakers as soon as they answer discovery after Wi-Fi returns. When initial speaker events are late, oto starts polling for room state after one second.
+- Updated the Sonos SDK family to 0.15.3. A fresh scan can retry speakers as soon as they answer discovery after Wi-Fi returns. If the first notification is missing one second after a successful subscription, the SDK starts polling for room state.
+- Upgraded Flutter, Riverpod, and the Rust bridge. Desktop window restoration now uses the native window API.
 
 ### Fixed
 
 - Home now shows when live updates have stopped, keeps the last known rooms visible, and offers a network scan to reconnect.
 - Repeated scan or retry taps no longer start overlapping network scans.
+- Android builds now package only the supported ARM64 and x86-64 native libraries.
 
 ## [0.6.5] - 2026-12-22
 
@@ -27,7 +29,7 @@ The format is based on [Keep a Changelog][kac]; the project follows [Semantic Ve
 
 ### Fixed
 
-- Discovery validates speaker responses and bounds the number of topology requests. Rediscovering an unchanged household preserves its event subscriptions.
+- Discovery validates speaker responses and bounds the number of topology requests. Membership notifications that match the discovered household no longer restart event subscriptions.
 - Home reserves space for the bottom playback strip so it no longer covers the last room.
 - Updated TLS, URL handling, and JSON dependencies to address security advisories.
 - Flutter native builds use the repository's pinned Rust compiler. On Windows,

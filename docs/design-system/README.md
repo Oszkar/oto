@@ -18,15 +18,13 @@ There is deliberately **no JSON token file and no codegen pipeline**: two themes
 and one consumer don't warrant it (KISS/YAGNI). Change a token in the Dart above
 and the app follows; nothing else to keep in sync.
 
-The living, hot-reloadable view of screens and states is the **showcase**:
+Run the showcase from the repository root to preview screens without speakers.
 
 ```
-cd app && flutter run -t lib/showcase/main.dart
+just showcase
 ```
 
-It renders a gallery of screens and presentation states against fixture data, with
-brightness / accent / layout toggles - the replacement for the old static
-prototype.
+The showcase renders the app’s widgets with sample data and supports hot reload. Switch between phone, tablet, and desktop sizes, change the theme or accent, and compare the Cards and Stack layouts. The [README screenshots](../screenshots/) use the Ready, Now Playing (playing), and Group editor entries.
 
 ## Brand assets (`brand/`)
 
@@ -51,8 +49,7 @@ The core abstraction is a **source**, not a speaker. A source is either a
 
 - **Transport (play / pause / skip) is per-source** -
   group-wide. To play something different in one room, ungroup it first.
-- **Volume is per-room** (the exception); a group also has a **group master**
-  that moves all members proportionally.
+- **Volume and mute** are available for individual rooms and for the whole group. Group commands go to the coordinator.
 - Now-playing surfaces are **derived from room/group state**, never
   hand-authored - `sourcesFromHousehold` is the single guardrail (a screen
   can't claim a different source count than its rooms imply). See

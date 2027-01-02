@@ -1,6 +1,6 @@
 # Contributing to oto
 
-Short doc focused on the non-obvious bits. For setup/commands, see [README.md](README.md).
+Start with the [build instructions](README.md#build-from-source) and [contributor tools](README.md#contributing). Run `just` recipes from the repository root.
 
 ## Development workflow
 
@@ -15,7 +15,23 @@ just test       # cargo nextest + flutter test
 
 On Ubuntu, install `libgtk-3-dev`, `libx11-dev`, and `libxi-dev` before running Flutter tests. The window manager compiles its native Linux library on the test host.
 
-Generated source (`app/lib/src/rust/`, `native/src/frb_generated*`, `**/*.g.dart`) is committed. Always run `just gen` before committing changes to inputs. The Lefthook hooks (`just install-hooks`) mirror CI locally: pre-commit catches stale generated source and rustfmt drift, pre-push runs clippy + cargo-nextest, and commit-msg enforces Conventional Commits. CI's `Generated source freshness` job catches stale generated source server-side.
+The repository tracks generated bindings in `app/lib/src/rust/` and `native/src/frb_generated*`, along with Dart `*.g.dart` files. Run `just gen` after changing the bridge API or a Riverpod provider. Commit the generated changes with their inputs.
+
+To enable local checks, install Lefthook and run `just install-hooks`. The [hook configuration](lefthook.yml) checks generated files and Rust formatting for relevant changes, validates commit messages, and runs Clippy and Rust tests before a push.
+
+### Testing without speakers
+
+`just test` runs Rust and Flutter tests without contacting speakers. Use `just showcase` for interactive UI work. On Windows, `just test-integration` loads the real Rust bridge with simulated speakers. The [integration workflow](.github/workflows/integration-gate.yml) runs on demand and on PRs that change the workflow itself.
+
+### Testing with speakers
+
+The opt-in tests can change playback, grouping, and volume on real speakers. One test sets group volume to 40. Run them only when interruptions are acceptable. From `native/`, use the following command so the [LAN test group](native/.config/nextest.toml) runs one test at a time.
+
+```sh
+cargo nextest run -p oto-wire --features live-tests --run-ignored ignored-only
+```
+
+CI compiles these tests with Clippy. Hardware acceptance is a separate [release step](RELEASING.md#cutting-a-release).
 
 ## Android cross-builds
 
@@ -23,7 +39,7 @@ Generated source (`app/lib/src/rust/`, `native/src/frb_generated*`, `**/*.g.dart
 
 The resolved SDK graph has no OpenSSL/native-TLS build requirement. The retired workaround is recorded in [Local patches](LOCAL_PATCHES.md#2-retired-sonos-sdk-tls-fork); Perl and WSL are not prerequisites.
 
-Toolchain needed: Java 21, Android SDK platform 36 + build-tools 36, NDK auto-selected by Gradle via `flutter.ndkVersion` (install nothing manually - the first build pulls the exact NDK it wants). For a phone attached over USB, `adb` works directly - no WSL bridging needed.
+Use Java 21, Android SDK platform 36, and build-tools 36. Gradle selects the NDK via `flutter.ndkVersion`. The [build workflow](.github/workflows/build.yml) checks that the APK packages only `arm64-v8a` and `x86_64`, with `liboto_native.so` present for both. CI also uses `cargo-ndk` for a separate Rust-only cross-build.
 
 ## Version pin policy
 
@@ -52,14 +68,16 @@ For Flutter, no Dependabot coverage exists. `.fvmrc` at the repo root is the can
 
 Other inline pins to grep for when a coordinated bump is needed:
 
-- `cargo install flutter_rust_bridge_codegen --version X.Y.Z` (search all workflows and the README)
+- `cargo install flutter_rust_bridge_codegen --version X.Y.Z` in the README and the `ci.yml` and `build.yml` workflows.
 - `flutter_rust_bridge = "=X.Y.Z"` in `native/Cargo.toml` and `flutter_rust_bridge: X.Y.Z` in `app/pubspec.yaml`
 
 The FRB codegen version and FRB crate version **must** stay aligned, or generated source will drift.
 
 ### Cargo/pub dependencies
 
-Dependabot opens grouped weekly PRs for `cargo` (in `native/`) and `pub` (in `app/` and `app/rust_builder/`). A narrow subset auto-merges once the required checks pass, via `.github/workflows/dependabot-auto-merge.yml`: patch updates, plus minor updates on development-only dependencies. Everything else is reviewed and merged by hand - production minors (pre-1.0 crates treat minor as breaking by SemVer convention), all majors, and ANY bump touching the contract-pinned dependencies (`sonos-api` / `sonos-sdk-*` / `quick-xml` / `ureq` / `flutter_rust_bridge`, see AGENTS.md 2.1), which the workflow excludes even at patch level. For grouped PRs, fetch-metadata reports the highest bump in the group, so a group containing one production minor is held for review.
+[Dependabot](.github/dependabot.yml) checks the Rust workspace, Flutter app, and GitHub Actions weekly. It checks `app/rust_builder/` monthly. The Sonos crates and Dart generators have dedicated groups. Upgrade FRB on both sides of the bridge together with its CLI. Keep `quick-xml` aligned with the Sonos SDK.
+
+The [auto-merge workflow](.github/workflows/dependabot-auto-merge.yml) allows patches and minor updates to direct development dependencies after required checks pass. It excludes updates involving `sonos-*`, `quick-xml`, `ureq`, or `flutter_rust_bridge`. For grouped PRs the highest version bump applies to the whole group.
 
 ## Branch protection
 

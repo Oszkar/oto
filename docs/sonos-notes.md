@@ -216,7 +216,8 @@ The ordering in `native/crates/wire/src/events.rs` is required:
 1. Create `StateManager::new()` and call `add_devices`. Only that call fills the map from a speaker's IP address to its ID, which every incoming event needs.
 2. Call `manager.initialize(topology)`, so the SDK knows the coordinators before any event arrives.
 3. Create `manager.iter()` before acquiring watches. The SDK has no event replay; attaching later can lose initial NOTIFYs.
-4. Call `manager.start_events()`, then `event_manager().acquire_watch(...)` for each supported property, and keep every returned `WatchGuard`. Dropping a guard ends its watch at once.
+4. Call `manager.start_events()`, then use `event_manager().acquire_watch(...)` for the initial watches. Keep each returned `WatchGuard` alive for the lifetime of the pump.
+5. The pump waits one second before requesting the last subscription. This checks whether the SDK worker survived startup. If that request fails, the pump closes the stream. See [Live events](ARCHITECTURE.md#live-events) for how Home handles the failure.
 
 `register_watch` alone filters events but does not subscribe. `acquire_watch` queues the SUBSCRIBE and fails only when the SDK's event worker is gone, so success does not show that the speaker answered. Use `SdkStack::start` as the implementation reference.
 
@@ -304,6 +305,6 @@ Unchanged writes need not emit NOTIFY. An event test must prime one value and wr
 
 ### Fast topology refresh
 
-Refresh builds a fresh seeded wire from cached IPs, without SSDP, and installs it through `discover_with`. This rebuilds every subscription, including AVTransport when a speaker becomes coordinator. In-place SDK topology reinitialization was only probed for group-volume events, so it is not evidence that new-coordinator subscriptions work.
+`refresh_topology()` first queries the installed wire using cached speaker addresses. It then seeds a new wire with the addresses from that snapshot and reads topology again through `discover_with`. Neither step uses SSDP. Successful replacement rebuilds all subscriptions, including AVTransport for a newly elected coordinator. If the fast refresh fails, Dart requests full discovery.
 
 Dart re-subscribes using the successful wire-install generation signal. This must not depend on topology value equality: a wire replacement needs a fresh receiver even when the visible household is unchanged. Failed replacement preserves the old wire and its one-shot receiver.
