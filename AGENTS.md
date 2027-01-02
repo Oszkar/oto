@@ -109,6 +109,16 @@ just build-apk  # debug Android APK
 
 Network-dependent code can be validated from an agent shell on a LAN with 4 Sonos devices. State explicitly when running network-dependent experiments or checks. Hardware-gated tests live under `native/crates/wire/tests/live_*.rs` behind the `live-tests` Cargo feature (and `#[ignore]` belt-and-braces); run via `cargo nextest run -p oto-wire --features live-tests --run-ignored ignored-only`. They all drive the same physical speakers, so they are pinned to the `lan` test group (`native/.config/nextest.toml`, `max-threads = 1`) and never run concurrently; nextest's one-process-per-test model means an in-process mutex cannot do this.
 
+### Code lookup with gbrain (optional, local)
+
+If the `gbrain` CLI is installed and this repo is indexed, use it where it beats grep:
+
+- What calls this, or what would a change affect: `gbrain code-callers <symbol>` / `gbrain code-callees <symbol>`
+- Finding code when you don't know its name: `gbrain search "<terms>"`
+- Why something was designed this way: `gbrain search "<terms>"` (the docs are indexed too)
+
+Use grep for exact strings, regex and file globs. Use the CLI for call-graph lookups; the MCP versions can be blocked for agents. `.gbrain-source` selects this repo's index; a worktree without that file needs `--source <id>` (see `gbrain sources list`). The index can lag or reflect another branch, so confirm against the actual files before editing. If gbrain is unavailable, carry on without it.
+
 ## 6. Validation Matrix
 
 Before claiming work is done:
