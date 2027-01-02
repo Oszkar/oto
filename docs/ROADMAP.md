@@ -27,7 +27,7 @@ Milestone status and forward scope. [Architecture](ARCHITECTURE.md) describes th
 Make the existing features dependable, keeping the current core types, `Wire` trait, and FRB surface:
 
 1. **Recover from stopped live updates.** On `main`, not yet released. When the event stream fails, Home keeps cached rooms, says that live updates stopped, and offers a network scan. See [Live events](ARCHITECTURE.md#live-events).
-2. **[Upgrade the Sonos SDK](https://github.com/Oszkar/oto/issues/195).** Move to 0.15.3, with event setup and teardown on its new subscription API and its structured errors in place of text matching. oto keeps its own SSDP discovery, which still has safeguards the SDK lacks. Fresh SSDP replies now clear the [unreachable-host memo](sonos-notes.md#error-mapping---apierror--wireerror) before topology requests.
+2. **Sonos SDK upgrade.** `main` now uses 0.15.3, including the subscription API, structured errors, and [unreachable-host recovery](sonos-notes.md#error-mapping---apierror--wireerror) for validated SSDP replies. The release still needs hardware acceptance.
 3. **[Investigate slow Android updates](https://github.com/Oszkar/oto/issues/172).** Compare startup and update timings before and after the SDK upgrade. Close the issue only if the measurements support it.
 4. **Limit automatic discovery retries.** See [Discovery retries and scan coordination](#discovery-retries-and-scan-coordination).
 5. **Finish targeted cleanup.** Keep the debug FRB mock-injection seam required by the Windows integration gate and correct its stale removal TODO. Reassess the XML advisory exceptions: matching a reply to its sender does not authenticate a LAN peer. Defer exact multi-monitor bounds unless real use establishes a need for the additional dependency.
@@ -56,7 +56,7 @@ Make release builds that testers can download and keep:
 
 Google Play publishing, production Android signing, Windows installers and code signing, and new playback features. Google Play is a future distribution preference; an approved Play account is not a prerequisite for test downloads.
 
-The coordinated [Flutter/Riverpod/FRB toolchain upgrade](https://github.com/Oszkar/oto/issues/168) is separate work, planned between v0.7 and v0.8.
+The [coordinated toolchain upgrade](../CONTRIBUTING.md#version-pin-policy) and desktop window API migration are already on `main`.
 
 ## v1.0 - Stable
 
@@ -66,7 +66,7 @@ Externally tested and packaged for signed Android and Windows distribution. Afte
 
 ### Discovery retries and scan coordination
 
-When automatic discovery fails, Riverpod 3.2.1 retries it up to ten times by default, and each attempt can perform a full SSDP scan. User scans do not use that retry path, and event-stream recovery does not change it. Set an explicit retry budget suited to a home network, distinguish pending retries from final failures in Home, and coordinate automatic rebuilds with user scans so they do not become back-to-back scans. These findings come from reading the source, not from measured traffic.
+Automatic discovery uses Riverpod’s default retry policy, which allows up to ten retries for eligible errors. Each attempt can trigger a full SSDP scan. Home already ignores repeated taps during a scan. User scans handle errors directly, and the live event stream disables retries. The remaining work is to limit automatic retries, show when another attempt is pending, and prevent back-to-back automatic and manual scans. The retry limit comes from the code. Actual LAN traffic has not been measured.
 
 ### Speaker health
 

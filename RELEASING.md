@@ -10,18 +10,19 @@
 
 ## Cutting a release
 
-0. Run the integration gate: the **integration-gate** workflow (Actions → integration-gate → Run workflow), or locally with `just test-integration` on a Windows desktop. It drives the full Dart → Rust → Dart event loop through the real FRB bridge against MockWire - coverage `ci.yml` cannot provide, because `flutter test` there picks up `app/test/**` only and `integration_test/` needs a display target. Not a required check on PRs; this is the point at which it runs.
+0. Review the [milestone acceptance criteria](docs/ROADMAP.md) and identify the checks required for the release.
 1. Choose the version per SemVer. Pre-1.0: breaking changes bump MINOR.
-2. Bump `app/pubspec.yaml` `version:` (including `+BUILD`), `native/Cargo.toml` `[workspace.package] version`, and `app/lib/src/app_info.dart`'s `version` constant to match. `flutter test` catches drift on the last one (`settings_screen_test.dart`'s "AppInfo version stays aligned with pubspec base version").
+2. Update `app/pubspec.yaml` including `+BUILD`. Set `native/Cargo.toml`’s workspace version and `AppInfo.version` in `app/lib/src/app_info.dart` to the same base version. Run `cargo check --workspace` from `native/` and include the workspace version changes in `native/Cargo.lock`. The [settings test](app/test/ui/settings/settings_screen_test.dart) checks `AppInfo.version` against the pubspec.
 3. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` and add a fresh empty `## [Unreleased]` above it. Update the compare-link footer too: repoint `[Unreleased]` at `compare/vX.Y.Z...HEAD` and add a `[X.Y.Z]: compare/<prev>...vX.Y.Z` line.
 4. Update `docs/ROADMAP.md`'s milestone status when the release completes a listed milestone. Keep release-by-release detail in the changelog.
-5. Commit: `chore: release vX.Y.Z`. Merge to `main` as usual.
+5. Commit as `chore: release vX.Y.Z`. Run `just check`, `just test`, and the Windows bridge tests on the versioned candidate. For v0.7, also validate both platform builds and complete the [real-speaker checks](CONTRIBUTING.md#testing-with-speakers) and manual scenarios in the roadmap. Merge through normal PR review.
+   - Run the bridge tests with `just test-integration` on Windows or dispatch the [integration workflow](.github/workflows/integration-gate.yml) for the candidate branch. These tests use `MockWire`.
 6. Tag the merge commit on `main`: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
 7. Create the GitHub Release for that tag; use the CHANGELOG section as the release notes.
 
 ## Planned test distribution
 
-This is the agreed target process for v0.8.0, not an implemented workflow. The manual procedure above and debug-only build workflow remain current until this work lands. Scope and acceptance criteria live in the [roadmap](docs/ROADMAP.md#v08---test-distribution).
+The steps below describe the v0.8.0 plan. Today the [build workflow](.github/workflows/build.yml) uploads a debug APK for 14 days. Even the local Android release build currently uses [debug signing](app/android/app/build.gradle.kts). See the [roadmap](docs/ROADMAP.md#v08---test-distribution) for the acceptance criteria.
 
 ### Packages and signing
 

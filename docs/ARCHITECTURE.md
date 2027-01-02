@@ -27,15 +27,18 @@ flowchart TD
     APP --> WIRE
     WIRE -.impl.-> WIREIMPL
     WIRE -.impl.-> MOCK
+    WIREIMPL -->|SSDP| NET
     WIREIMPL --> SDK
     SDK <--> NET
     NET -.GENA NOTIFY.-> SDK
     SDK -.events.-> WIREIMPL
-    WIREIMPL -.ChangeEvent.-> APP
-    APP -.ChangeEvent.-> FRB
+    WIREIMPL -.ChangeEvent.-> FRB
+    FRB -.cache update.-> APP
+    FRB -.ChangeEventDto.-> RP
+    RP -.view model.-> UI
 ```
 
-Solid arrows are command-direction (UI → FRB → ... → speakers); dashed arrows are event-direction (speakers → ... → UI). The event path is: GENA NOTIFY → SDK reactive layer → `oto-wire` pump thread → `oto-app` StateManager cache + FRB stream → Dart `ChangeEventDto` stream.
+Solid arrows show requests. Dashed arrows show trait implementations and the return path for events. The `oto-wire` pump sends SDK changes to the bridge consumer in `native/src/consumer.rs`, which updates the `oto-app` cache and forwards events to Dart.
 
 ## Crates
 
@@ -58,7 +61,7 @@ Ownership is **split**. Rust owns the authoritative device state; Dart owns the 
 | Topology (rooms, groups, membership, coordinator) | Rust (`oto-wire` caches, re-pulled by `discover()` / `refresh_topology()`) | Dart re-seeds its skeleton from every `discoveryProvider` transition. |
 | Per-speaker volume / mute | Rust (`StateManager` cache in `oto-app`) | Event-fed; Dart mirrors them into `householdProvider` and can re-derive from a fresh event. |
 | Transport state / current track | Rust (`StateManager` cache in `oto-app`) | Cached per **group**, fed by coordinator-only AVTransport events; `speaker_state` resolves speaker -> group to read it. |
-| Track position / duration | Rust (`Wire::track_position`) | A live `GetPositionInfo` SOAP read, *not* in the event cache - no NOTIFY carries elapsed position. |
+| Track position / duration | Rust (`Wire::track_position`) and Dart (`NowPlayingPosition`) | Dart requests a `GetPositionInfo` reading when Now Playing opens, the track changes, or playback resumes. It advances the display locally while playing. The bridge has no elapsed-position event. |
 | Group volume / mute | Rust (`StateManager` cache in `oto-app`); Dart mirrors them | Event-fed. Rust caches both, but the current FRB surface exposes no getter, so `householdProvider` is the UI-readable copy. After an isolate restart Dart waits for the next seed / NOTIFY. |
 | Per-speaker health (reachable / errored) | Rust | Surfaced as `SubscriptionError` / `SubscriptionRecovered`; Dart carries the flags forward across an automatic refresh and clears them on a `TopologySource.userScan` (see [Frontend shell](#frontend-shell)). |
 | In-flight command failures | Dart (`commandFailuresProvider`) | Transient by design; see [Command flow](#command-flow). |
@@ -78,14 +81,14 @@ Consequences:
 - **Hot reload preserves both layers.** Hot restart recreates the Dart isolate and its accumulator; native state can remain until wire replacement. A process relaunch clears both. Dart needs discovery and event seeds to rebuild its view; it cannot recover group volume/mute through a bridge getter.
 - A Rust client using `oto-app` can read its cached group volume/mute methods. A client limited to the current FRB surface must accumulate the event stream as Dart does because that surface exposes no getter for those fields.
 - Device-state mutations happen where network events are handled (Rust), avoiding cross-FFI consistency bugs. Dart mutates its mirror only optimistically, and rolls back on a `CommandError` (see [Command flow](#command-flow)).
-- **`speaker_state` is honest-partial during cold-start.** Fields for which no event has arrived yet are `None`; the SDK's initial SUBSCRIBE NOTIFY seeds the common case within ~1 s. An unknown speaker id still returns `WireError::NotFound` (topology is the source of truth for "is this id real?").
-- **The cache is per-process and ephemeral** - cleared on every `discover_with` via a generation token, so a wire replacement can't leave stale state visible to the new wire's seeds.
+- **Startup values are optional.** `speaker_state` returns `None` for fields awaiting their first notification or polling result. There is no guaranteed seed deadline. An unknown speaker ID returns `WireError::NotFound`.
+- **The cache lasts for one wire generation.** A successful `discover_with` clears the cache and installs the new topology. A failed discovery leaves the installed wire and cache intact.
 
 ## Command flow
 
-**Commands are non-sync.** Every FRB *command* - `discover()` and all playback commands - is a default (non-sync) FRB fn returning a Dart `Future`, run off the UI isolate by FRB's worker executor. Each is a blocking SOAP round-trip (~tens–hundreds of ms), **except `speaker_state`, which is a fast in-memory read of the event-fed `StateManager` cache** (still surfaced as a `Future`; see [State ownership](#state-ownership)). The lone synchronous FRB fn is `current_wire_generation()` (`#[frb(sync)]`) - a cheap atomic read the Dart event-stream provider keys its re-subscription on; it is a getter, not a command.
+**Commands** return Dart `Future`s. FRB runs blocking work off the UI isolate. Playback commands use SOAP, while `speaker_state` reads the in-memory cache. The synchronous getter `current_wire_generation()` reads an atomic counter so Dart can tell when to subscribe to a new wire.
 
-**Discovery** blocks ~3–5 s (own multi-NIC SSDP + `GetZoneGroupState` SOAP to first responder), returns an identity snapshot with real group topology, and is idempotent (`oto-app` replaces the held `Wire` on success). It is **never on the `#[frb(init)]` path**.
+**Discovery** runs after bridge initialization. It collects SSDP replies for up to three seconds, tries validated candidates until a topology read succeeds or the [attempt budget](#known-constraints) runs out, then prepares subscriptions before replacing the installed wire. The complete scan can take longer than the SSDP window.
 
 **Playback commands** (`play/pause/next/previous` addressed by `GroupId`; `set_volume`/`set_mute` addressed by `SpeakerId`) are each a blocking SOAP round-trip via `sonos_api` directly - no `SonosSystem`. `oto-wire` resolves a `GroupId` → coordinator → `SocketAddr` from its interior-mutable cache (populated by `discover()`); a command before discovery, or for an unknown ID, returns `WireError::NotFound`. `speaker_state` (also `SpeakerId`-addressed) is **not** a SOAP call - it reads the `StateManager` cache (see [State ownership](#state-ownership)).
 
@@ -93,7 +96,7 @@ Consequences:
 
 **`speaker_state` addressing (D2).** Volume/mute are per-speaker (cached from `Volume` / `Mute` events); transport is per-group (cached from `Playback` / `Track` events at the group coordinator). The cache stores transport per `GroupId`; the read resolves speaker → group via the `StateManager`'s topology map (installed on every `discover_with`) → group transport cache. A solo speaker is its own coordinator, so the resolution degrades cleanly.
 
-**Topology refresh.** The home shell watches `TopologyController`, which debounces `TopologyChanged` for 250 ms and requests `refresh_topology()`. This seeds a fresh wire from cached IPs without SSDP and installs it through `discover_with`; full discovery is the fallback. Before refresh, a stale group ID can still route to its former coordinator. After routing caches change, an unknown ID returns `NotFound`.
+**Topology refresh.** `TopologyController` debounces `TopologyChanged` for 250 ms. The [fast refresh](sonos-notes.md#fast-topology-refresh) reads topology through the installed wire, then repeats the read on a new wire seeded from that result. It skips SSDP and falls back to full discovery on failure. Until refresh completes, a stale group ID can still route to its former coordinator.
 
 ```mermaid
 sequenceDiagram
@@ -169,7 +172,7 @@ sequenceDiagram
     participant K as Sonos speaker
     participant SDK as SDK reactive layer<br/>(state + events)
     participant WP as oto-wire pump thread
-    participant AP as oto-app FRB consumer<br/>(consumer.rs)
+    participant AP as oto_native FRB consumer<br/>(consumer.rs)
     participant SM as StateManager cache
     participant U as Flutter UI
 
@@ -254,11 +257,11 @@ The same single FRB stream also carries:
 
 ## Frontend shell
 
-The Flutter shell is responsive over the same providers (no backend change). Layout keys off three width tiers from one helper - `LayoutTier` in `app/lib/src/state/breakpoints.dart`, read from `MediaQuery` so `OtoScaffold` and the leaf widgets share a single source of truth: compact (`<840`), tablet (`840-1200`), desktop (`>=1200`).
+The Flutter shell uses the logical window width from `MediaQuery`. [LayoutTier](../app/lib/src/state/breakpoints.dart) defines compact below 840 pixels, tablet from 840 to below 1200, and desktop from 1200 upward.
 
 - **`OtoScaffold`** carries optional `detail` + `rail` slots. Compact renders the phone body unchanged; wide renders the room grid beside a persistent Now Playing pane; desktop adds a leading nav rail (a three-pane layout).
-- **Selection.** `selectedSourceProvider` (the explicit pick) + `resolvedSourceProvider` (default = first active source, self-healing when a regroup drops the chosen id) drive the pane. On wide, tapping a room/group selects it in place; on phone the existing route pushes are kept. A single tier-aware `nav.dart` helper makes that choice per width.
-- **Routing architecture decision.** Imperative routing (`Navigator.of(context).push`) is used for phone detail screens. Using `go_router` was deliberately decided against due to refactoring complexity, YAGNI (no deep linking or web browser history requirements), and to keep the codebase simple. Dynamically popped routes handle dynamic window resizing instead.
+- **Selection.** `selectedSourceProvider` tracks the coordinator so a changing group ID does not lose the selection. `resolvedSourceProvider` maps it to the current group. An explicit selection can remain idle. If its coordinator disappears, the pane falls back to the first active source.
+- **Navigation.** `nav.dart` opens detail routes with `Navigator.push` on compact screens and selects the corresponding pane or dialog on wider screens.
 - **Identity and action lifetime.** Solo and grouped room controls are keyed by
   speaker identity so a topology reorder cannot retarget a slider gesture.
   Phone Now Playing resolves its captured coordinator to the current group.
@@ -281,12 +284,12 @@ The Flutter shell is responsive over the same providers (no backend change). Lay
 - **Room options on wide.** A solo room shown in the persistent Now
   Playing pane exposes the shared `RoomOptionsButton`; group controls no longer
   disappear merely because Room detail is folded away.
-- **Window bounds.** On desktop the window's size/position persists across launches via `window_manager` (best-effort, desktop-guarded; a no-op on Android).
+- **Window bounds.** On desktop, `window_manager` restores the saved size and position and listens for move and resize events. If the position is invalid, oto centers the window and keeps a valid saved size. Restoration is best-effort and skipped on Android.
 
 ## Scope
 
 - **Targets:** Android (API 35+, 64-bit) and Windows. Other platform folders are scaffolding, not supported or routinely validated targets.
-- **Local-first:** LAN-only. No cloud, no account, no Sonos HTTP API.
+- **Local control.** Discovery, speaker commands, and subscriptions use the LAN without a Sonos account or cloud API. Flutter can fetch [album artwork](../app/lib/src/ui/widgets/album_art.dart) from an external URL supplied in track metadata.
 - **No persistence of device/LAN state** - no speaker, topology, or live state is written to disk; all of it is in-process and rebuilt by discovery. Local UI preferences (theme mode, accent, home layout) and desktop window bounds are persisted; nothing about the user's Sonos system is stored.
 
 ## Known constraints
