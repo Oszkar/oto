@@ -134,11 +134,12 @@ Offset? sanitizedOrigin(Offset saved, Size size, DesktopBounds bounds) {
 Future<void> initWindowBounds(SharedPreferences prefs) async {
   if (!_isDesktop) return;
   // Best-effort: window persistence is a UX nicety, never a launch blocker.
-  // If a window_manager channel call fails, swallow it and let the platform
+  // If a native window call fails, swallow it and let the platform
   // runner show the window at its default size (mirrors the graceful
   // degradation of android_multicast_lock).
   try {
-    await windowManager.ensureInitialized();
+    final window = WindowManager.instance.getCurrent();
+    if (window == null) return;
     // Restored bounds are untrusted: the monitor they were saved on may be
     // gone, and a corrupt rect must not produce an invisible or zero-size
     // window. Size and origin are validated independently so a still-sane size
@@ -151,43 +152,28 @@ Future<void> initWindowBounds(SharedPreferences prefs) async {
     final origin = size == null
         ? null
         : sanitizedOrigin(saved!.topLeft, size, bounds);
-    final opts = WindowOptions(
-      size: size ?? _kDefaultSize,
-      center: origin == null,
-    );
-    await windowManager.waitUntilReadyToShow(opts, () async {
-      if (origin != null) await windowManager.setPosition(origin);
-      await windowManager.show();
+    final restoredSize = size ?? _kDefaultSize;
+    if (origin == null) {
+      window.setSize(restoredSize.toNative(), false);
+      window.center();
+    } else {
+      window.bounds = (origin & restoredSize).toNative();
+    }
+    window.show();
+    window.addListener((event) async {
+      if (event is WindowMovedEvent || event is WindowResizedEvent) {
+        try {
+          final b = window.bounds.toRect();
+          await prefs.setString(
+            _kBounds,
+            '${b.left},${b.top},${b.width},${b.height}',
+          );
+        } catch (_) {
+          // A failed bounds write must not interrupt the app.
+        }
+      }
     });
-    windowManager.addListener(_BoundsPersister(prefs));
   } catch (_) {
     // A broken persist path must not prevent the app from starting.
   }
-}
-
-/// Writes the live window rect back to prefs on every resize/move. No
-/// debounce - a straight write per event is fine for a desktop app.
-class _BoundsPersister extends WindowListener {
-  _BoundsPersister(this._prefs);
-  final SharedPreferences _prefs;
-
-  Future<void> _save() async {
-    // These fire from unawaited listener callbacks, so a throw here would
-    // become an unhandled future error - keep it self-contained + best-effort.
-    try {
-      final b = await windowManager.getBounds();
-      await _prefs.setString(
-        _kBounds,
-        '${b.left},${b.top},${b.width},${b.height}',
-      );
-    } catch (_) {
-      // A failed bounds write is inconsequential.
-    }
-  }
-
-  @override
-  void onWindowResized() => _save();
-
-  @override
-  void onWindowMoved() => _save();
 }

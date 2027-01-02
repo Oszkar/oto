@@ -184,6 +184,11 @@ jobs:
       - name: flutter analyze
         run: flutter analyze
 
+      - name: Install Linux libraries for window_manager native tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libx11-dev libxi-dev
+
       - name: flutter test
         run: flutter test
 

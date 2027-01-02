@@ -3,8 +3,7 @@
 /// Saved bounds are untrusted: the monitor a rect was saved on may be gone by
 /// the next launch, and a corrupt prefs value must not produce an invisible or
 /// zero-size window - both present to the user as "the app didn't launch".
-/// Only the pure geometry helpers are covered here; `initWindowBounds` itself
-/// needs `window_manager`'s platform channels.
+/// The Windows integration test exercises restoration and persistence on a real window.
 library;
 
 import 'dart:ui';
